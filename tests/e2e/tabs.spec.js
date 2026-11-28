@@ -1,6 +1,6 @@
 /** The tabs at the top: notebook, plans and machines, statistics, settings. They stay while you switch and scroll. */
 import { test, expect } from './fixtures.js';
-import { openApp, openMachines, tab } from './app.js';
+import { machineRow, openApp, openMachines, tab } from './app.js';
 
 const SCREENS = [
   ['machines', 'Plans & machines'],
@@ -45,7 +45,7 @@ test('a tab screen has no back arrow; the tabs stay put while it scrolls', async
 
 test('a page below a tab has a back arrow and no tabs; back is the tab again', async ({ page }) => {
   await openMachines(page);
-  await page.locator('#machineList').getByRole('button', { name: 'Leg press', exact: true }).click();
+  await machineRow(page, 'Leg press').click();
   await expect(page.locator('#machineStatsTitle')).toHaveText('Leg press');
   await expect(tabs(page)).toBeHidden();
   await page.locator('section:not([hidden]) .back-btn').click();

@@ -156,3 +156,97 @@ test('complete: a notebook with every machine stays as it is; one without machin
   const none = [];
   assert.equal(MachineList.complete(none), none);
 });
+
+/* ---- Muscle groups ---- */
+
+const listed = (name) => ({ id: MachineList.idFor(name), name });
+const names = (machines) => machines.map((m) => m.name);
+const ALL = Notebook.exampleData().machines; // the 146 of the list and Dumbbells, A to Z
+
+test('GROUPS: six muscle groups, in the order they are shown', () => {
+  assert.deepEqual(MachineList.GROUPS, ['chest', 'back', 'shoulders', 'arms', 'legs', 'core']);
+});
+
+test('groupsOf: every machine of the list has a main group, and second groups that are other groups, each once', () => {
+  for (const [name] of MachineList.LIST) {
+    const { main, second } = MachineList.groupsOf(listed(name));
+    assert.ok(MachineList.GROUPS.includes(main), name);
+    assert.ok(second.every((group) => MachineList.GROUPS.includes(group)), name);
+    assert.ok(!second.includes(main), name);
+    assert.equal(new Set(second).size, second.length, name);
+  }
+});
+
+test('groupsOf: the main group is the group of what it works mostly; the second groups those of what else, in the order of the groups', () => {
+  assert.deepEqual(MachineList.groupsOf(listed('Squat')), { main: 'legs', second: ['core'] });
+  assert.deepEqual(MachineList.groupsOf(listed('Bench press')), { main: 'chest', second: ['shoulders', 'arms'] }); // also triceps, shoulders
+  assert.deepEqual(MachineList.groupsOf(listed('Lat pulldown')), { main: 'back', second: ['arms'] }); // lats are back
+  assert.deepEqual(MachineList.groupsOf(listed('Upright row')), { main: 'shoulders', second: ['back', 'arms'] });
+  assert.deepEqual(MachineList.groupsOf(listed('Rear delt fly')), { main: 'shoulders', second: ['back'] }); // the back of the shoulders
+  assert.deepEqual(MachineList.groupsOf(listed('Wrist curl')), { main: 'arms', second: [] }); // forearms
+  assert.deepEqual(MachineList.groupsOf(listed('Abdominal')), { main: 'core', second: [] });
+});
+
+test('groupsOf: what else it works in the same group as its main group adds no second group', () => {
+  assert.deepEqual(MachineList.groupsOf(listed('Leg press')), { main: 'legs', second: [] }); // also glutes, hamstrings: legs too
+  assert.deepEqual(MachineList.groupsOf(listed('Barbell row')), { main: 'back', second: ['shoulders', 'arms'] });
+});
+
+test('groupsOf: cardio is no muscle group; grip is the arms', () => {
+  assert.deepEqual(MachineList.groupsOf(listed('Kettlebell swing')), { main: 'legs', second: ['core'] }); // also hamstrings, core, cardio
+  assert.deepEqual(MachineList.groupsOf(listed('Dumbbell side bend')), { main: 'core', second: ['arms'] });
+});
+
+test('groupsOf: deadlifts work the back of the body: main group back, and the legs too', () => {
+  assert.deepEqual(MachineList.groupsOf(listed('Deadlift')), { main: 'back', second: ['arms', 'legs'] }); // also back, grip
+  assert.deepEqual(MachineList.groupsOf(listed('Sumo deadlift')), { main: 'back', second: ['legs'] });
+  assert.deepEqual(MachineList.groupsOf(listed('Romanian deadlift')), { main: 'legs', second: ['back'] }); // hamstrings, also lower back
+});
+
+test('groupsOf: by its name in the list, so also for its other names and after a rename; null for a machine not in the list', () => {
+  assert.deepEqual(MachineList.groupsOf({ id: 'm-1', name: 'Squat (barbell)' }), { main: 'legs', second: ['core'] });
+  assert.deepEqual(MachineList.groupsOf({ id: 'm-leg-press', name: 'Seated leg press' }), { main: 'legs', second: [] });
+  assert.equal(MachineList.groupsOf({ id: 'm-dumbbells', name: 'Dumbbells' }), null);
+  assert.equal(MachineList.groupsOf(ownMachine), null);
+});
+
+test('mainGroupOf: the main group of a machine; null for a machine not in the list', () => {
+  assert.equal(MachineList.mainGroupOf(legPress), 'legs');
+  assert.equal(MachineList.mainGroupOf(listed('Bench press')), 'chest');
+  assert.equal(MachineList.mainGroupOf({ id: 'm-dumbbells', name: 'Dumbbells' }), null);
+  assert.equal(MachineList.mainGroupOf(ownMachine), null);
+});
+
+test('mainIn: the machines a group is the main group of, in the order given; every machine of the list in one group', () => {
+  const counts = MachineList.GROUPS.map((group) => MachineList.mainIn(ALL, group).length);
+  assert.deepEqual(counts, [14, 26, 18, 27, 51, 10]);
+  assert.equal(counts.reduce((a, b) => a + b), 146); // Dumbbells is in none
+  assert.deepEqual(names(MachineList.mainIn(ALL, 'core')), [
+    'Abdominal', 'Cable crunch', 'Cable Pallof hold', 'Cable woodchop', "Captain's chair",
+    'Dumbbell side bend', 'Kneeling Pallof press', 'Pallof press', 'Russian twist', 'Weighted crunch',
+  ]);
+  assert.deepEqual(names(MachineList.mainIn([ownMachine, listed('Squat'), legPress], 'legs')), ['Squat', 'Leg press']);
+  assert.deepEqual(MachineList.mainIn(ALL, 'cardio'), []);
+});
+
+test('secondIn: the machines a group is a second group of, in the order given', () => {
+  const counts = MachineList.GROUPS.map((group) => MachineList.secondIn(ALL, group).length);
+  assert.deepEqual(counts, [7, 18, 38, 39, 9, 28]);
+  assert.deepEqual(names(MachineList.secondIn(ALL, 'legs')), [
+    'Back extension', 'Cable Pallof hold', 'DB sumo deadlift', 'Deadlift', 'Kneeling Pallof press',
+    'Push press', 'Rack pull', 'Sumo deadlift', 'Trap bar deadlift',
+  ]);
+  assert.deepEqual(names(MachineList.secondIn([ownMachine, listed('Squat'), legPress], 'core')), ['Squat']);
+});
+
+test('byMuscle: machines by what they work mostly, the muscle with the most machines first; each in the order given', () => {
+  const legs = MachineList.byMuscle(MachineList.mainIn(ALL, 'legs'));
+  assert.deepEqual(legs.map(([muscle, machines]) => [muscle, machines.length]), [['quads', 20], ['glutes', 15], ['hamstrings', 10], ['calves', 4], ['inner thighs', 2]]);
+  assert.deepEqual(names(legs[3][1]), ['Donkey calf raise', 'Leg press calf raise', 'Seated calf raise', 'Standing calf raise']);
+  // As many machines: the muscle that comes first in the machines given comes first.
+  const arms = MachineList.byMuscle(MachineList.mainIn(ALL, 'arms'));
+  assert.deepEqual(arms.map(([muscle]) => muscle), ['biceps', 'triceps', 'forearms']);
+  const reversed = MachineList.byMuscle(MachineList.mainIn(ALL, 'arms').reverse());
+  assert.deepEqual(reversed.map(([muscle]) => muscle), ['triceps', 'biceps', 'forearms']);
+  assert.deepEqual(MachineList.byMuscle([]), []);
+});
