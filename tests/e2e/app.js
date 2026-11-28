@@ -22,11 +22,15 @@ export const stillness = (page) => page.waitForFunction(() => document.getAnimat
 export const actionButton = (page) => page.locator('#sheetAction');
 export const otherButton = (page) => page.locator('#sheetCancel');
 export const rows = (page) => page.locator('#lines .row');
-/** A machine in the list of machines, by its whole name: other names can start the same (Leg press, Leg press calf raise). */
-export const machineRow = (page, name) => page.locator('#machineList').getByRole('button', { name, exact: true });
+/**
+ * A machine in a list of machines, by its whole name: other names can start the same (Leg press, Leg press calf raise).
+ * `list` is the list: the one of every machine, or the one on a muscle group's page.
+ */
+export const machineRow = (page, name, list = '#machineList') =>
+  page.locator(`${list} [data-machine]`).filter({ has: page.locator('.machine-name').getByText(name, { exact: true }) });
 
 /** The names in the list of machines, top to bottom. */
-export const machineNames = (page) => page.locator('#machineList [data-machine] > span').allTextContents();
+export const machineNames = (page) => page.locator('#machineList .machine-name').allTextContents();
 export const row = (page, text) => page.locator('#lines .row').filter({ hasText: text }).last();
 
 /** What each line of the last day says: the machine name, or the text. */

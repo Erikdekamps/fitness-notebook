@@ -528,6 +528,9 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 .machine-link { align-items: flex-start; gap: 10px; height: auto; min-height: var(--line); } /* a machine in the list of machines */
 .machine-link > span { flex: 1 1 auto; min-width: 0; line-height: var(--line); overflow-wrap: anywhere; }
 .machine-link > svg { flex: none; margin-top: 11px; }
+.pencil-note { color: var(--pencil); font-size: 24px; } /* after a name: a machine's main group, how many machines a group has */
+.machine-link > .pencil-note { flex: none; }
+.sub-title { height: var(--line); color: var(--pencil); font-size: 24px; } /* a muscle, over its machines on a muscle group's page */
 
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: var(--line); } /* a setting changed in place */
 .choices { display: flex; align-items: center; gap: 6px; }
@@ -576,9 +579,11 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 .month-arrow:first-child { margin-left: -10px; }
 .month-arrow:last-child { margin-right: -10px; }
 
-.info { display: flex; align-items: baseline; gap: 14px; min-height: var(--line); } /* what a machine works, and with what */
-.info .label { flex: none; width: 104px; color: var(--pencil); font-size: 24px; }
-.info .label + span { min-width: 0; overflow-wrap: anywhere; }
+.info, .group-link { display: flex; align-items: baseline; gap: 14px; min-height: var(--line); } /* what a machine works, and with what */
+.info .label, .group-link .label { flex: none; width: 104px; color: var(--pencil); font-size: 24px; }
+.info .label + span, .group-link .label + span { min-width: 0; overflow-wrap: anywhere; }
+.group-link { width: 100%; color: var(--pen); text-align: left; } /* a machine's muscle group: tap it for the group's page */
+.group-link > svg { flex: none; align-self: center; margin-left: auto; }
 
 .chart { position: relative; } /* the ruled lines are its grid; the view sets its height */
 .chart svg { position: absolute; top: 0; left: 0; }
@@ -696,8 +701,25 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     <div id="planList" class="bleed" role="list" aria-label="Plans"></div>
     <div id="addPlanRow" class="bleed add-row add-row--pencil"><button class="pencil-btn" type="button">tap here to add a plan</button></div>
     <div class="blank" aria-hidden="true"></div>
+    <h2 class="section-title">muscle groups</h2>
+    <div id="groupList"></div>
+    <div class="blank" aria-hidden="true"></div>
     <h2 class="section-title section-with-count"><span>machines</span><span id="machinesCount" class="section-count"></span></h2>
     <div id="machineList"></div>
+    <div class="filler" aria-hidden="true"></div>
+  </div>
+</section>
+
+<section id="group" aria-labelledby="groupTitle" hidden>
+  <div class="page">
+    <div class="title-row">
+      <button class="back-btn" type="button" data-back="machines" aria-label="Back to plans and machines">
+        <svg width="14" height="24" viewBox="0 0 14 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 3l-8 9 8 9"/></svg>
+      </button>
+      <h1 id="groupTitle">Muscle group</h1>
+    </div>
+    <div class="blank" aria-hidden="true"></div>
+    <div id="groupBody"></div>
     <div class="filler" aria-hidden="true"></div>
   </div>
 </section>
@@ -783,7 +805,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     1. Logic    MachineList, Calendar, Progress, ChartMath, Backup, Store, LineMarkup and the Notebook class
     2. Parts    Toast, LineInput, Wheel, Sheet, SwipeRows
     3. Panels   LineEditor, DateEditor
-    4. Screens  NotebookScreen, SettingsScreen, PlanScreen, MachinesScreen, MonthScreen, MachineScreen, and the App
+    4. Screens  NotebookScreen, SettingsScreen, PlanScreen, MachinesScreen, GroupScreen, MonthScreen, MachineScreen, and the App
   A class is used where something has to remember things; a plain object of functions where nothing does.
   Every block adds one entry to the shared "FN" object and takes what it needs from blocks above it,
   so the order of the blocks matters.
@@ -890,6 +912,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
  * its own machines take their name in the list: "Squat (barbell)" becomes "Squat" (complete).
  *
  * What each machine works comes from Workout Guide by Bryl Lim, under CC BY-SA 4.0, in plainer words: see README.md.
+ *
+ * Muscle groups: what a machine works mostly gives its main group; what else it works, its second groups.
  */
 (function (FN) {
   'use strict';
@@ -1005,9 +1029,24 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   /** What each machine works, by its name in the list. */
   const ABOUT = new Map(LIST);
 
+  /** The muscle groups, in the order they are shown. */
+  const GROUPS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'];
+  /** The muscle group of each muscle the list names. Cardio is in none. */
+  const GROUP_OF = new Map([
+    ['chest', 'chest'],
+    ['back', 'back'], ['lats', 'back'], ['upper back', 'back'], ['lower back', 'back'], ['back of the body', 'back'],
+    ['shoulders', 'shoulders'], ['back of the shoulders', 'shoulders'],
+    ['biceps', 'arms'], ['triceps', 'arms'], ['forearms', 'arms'], ['grip', 'arms'],
+    ['quads', 'legs'], ['glutes', 'legs'], ['hamstrings', 'legs'], ['calves', 'legs'], ['inner thighs', 'legs'],
+    ['core', 'core'],
+  ]);
+  /** A muscle that is one more group too: the back of the body (deadlifts) is the legs as well. */
+  const ALSO_GROUP = new Map([['back of the body', 'legs']]);
+
   const MachineList = {
     LIST,
     OTHER_NAMES,
+    GROUPS,
 
     /** The id of a machine of the list: "m-" and its name, the ids the first machines have. */
     idFor(name) {
@@ -1040,6 +1079,52 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       if (!about) return null;
       const [mostly, also, what] = about.split('; ');
       return { mostly, also, with: what };
+    },
+
+    /* ---- Muscle groups ---- */
+
+    /**
+     * The muscle groups of a machine: { main, second }. Main: the group of what it works mostly. Second: the groups
+     * of what else it works, without the main group, in the order of GROUPS ([] for none). Null when it is not in the list.
+     */
+    groupsOf(machine) {
+      const about = MachineList.aboutOf(machine);
+      if (!about) return null;
+      const main = GROUP_OF.get(about.mostly);
+      const others = about.also.split(', ').map((muscle) => GROUP_OF.get(muscle)).concat(ALSO_GROUP.get(about.mostly));
+      return { main, second: GROUPS.filter((group) => group !== main && others.includes(group)) };
+    },
+
+    /** The main muscle group of a machine; null when it is not in the list. */
+    mainGroupOf(machine) {
+      const groups = MachineList.groupsOf(machine);
+      return groups ? groups.main : null;
+    },
+
+    /** The machines `group` is the main group of, in the order given. */
+    mainIn(machines, group) {
+      return machines.filter((machine) => MachineList.mainGroupOf(machine) === group);
+    },
+
+    /** The machines `group` is a second group of, in the order given. */
+    secondIn(machines, group) {
+      return machines.filter((machine) => {
+        const groups = MachineList.groupsOf(machine);
+        return !!groups && groups.second.includes(group);
+      });
+    },
+
+    /**
+     * Machines of the list by what they work mostly: [muscle, machines] for each muscle, the one with the most machines
+     * first (as many: the one that comes first in `machines`). The machines of a muscle keep the order given.
+     */
+    byMuscle(machines) {
+      const muscles = new Map();
+      for (const machine of machines) {
+        const muscle = MachineList.aboutOf(machine).mostly;
+        muscles.set(muscle, (muscles.get(muscle) || []).concat(machine));
+      }
+      return [...muscles].sort((a, b) => b[1].length - a[1].length);
     },
 
     /**
@@ -2252,6 +2337,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   const { Calendar } = FN.calendar;
   const { Progress } = FN.progress;
   const { Notebook } = FN.notebook;
+  const { MachineList } = FN.machineList;
 
   const FIELD_KEYS = { Enter: 'submit', Escape: 'cancel' };
   const ROW_KEYS = { Enter: 'tap', ' ': 'tap', Delete: 'remove', Backspace: 'remove' };
@@ -2509,12 +2595,23 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     /* ---- Screens ---- */
 
     /**
-     * The screen to show for `next` ({ view, planId }): the notebook when there is no such screen,
-     * plans and machines when the plan it asks for is gone. `views`: the names of the screens; hasPlan(id).
+     * The screen to show for `next` ({ view, planId, group }): the notebook when there is no such screen,
+     * plans and machines when the plan or muscle group it asks for is not there. `views`: the names of the screens; hasPlan(id).
      */
     screenFor(next, views, hasPlan) {
       if (!next || !views.includes(next.view)) return { view: 'notebook' };
-      return next.view === 'plan' && !hasPlan(next.planId) ? { view: 'machines' } : next;
+      return Decide.isGone(next, hasPlan) ? { view: 'machines' } : next;
+    },
+
+    /** Whether the plan or muscle group a screen is about is not there: a plan removed meanwhile, a group that is none. */
+    isGone({ view, planId, group }, hasPlan) {
+      if (view === 'plan') return !hasPlan(planId);
+      return view === 'group' && !MachineList.GROUPS.includes(group);
+    },
+
+    /** How many machines, in words: "1 machine", "14 machines". */
+    machinesCount(count) {
+      return `${count} ${count === 1 ? 'machine' : 'machines'}`;
     },
 
     /** The tab of a screen: the screen itself when it has a tab; null for a page below one (a plan, one machine). */
@@ -2941,7 +3038,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       this.action = byId('sheetAction');
       this.cancelButton = byId('sheetCancel');
       this.info = byId('sheetInfo');
-      this.behind = ['notebook', 'settings', 'plan', 'machines', 'stats', 'machineStats', 'tabs', 'timerBtn', 'todayBtn'].map(byId);
+      this.behind = ['notebook', 'settings', 'plan', 'machines', 'group', 'stats', 'machineStats', 'tabs', 'timerBtn', 'todayBtn'].map(byId);
       this.config = null;
       this.listen();
     }
@@ -4801,19 +4898,21 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 <script data-module="machinesScreen">
 /**
  * The tab with plans and machines. First the plans, in your own order: tap one to open it, hold one then drag it
- * to move it, drag it left to remove it. Then every machine, A to Z: tap one to open its page.
- * Machines are not added, renamed or removed.
+ * to move it, drag it left to remove it. Then the muscle groups: tap one for its page. Then every machine, A to Z,
+ * with its main group: tap one to open its page. Machines are not added, renamed or removed.
  */
 (function (FN) {
   'use strict';
   const { Icons } = FN.config;
   const { escapeHtml } = FN.util;
   const { byId } = FN.dom;
+  const { MachineList } = FN.machineList;
+  const { Decide } = FN.decide;
   const { SwipeRows } = FN.swipeRows;
   const { HoldSort } = FN.holdSort;
 
   class MachinesScreen {
-    /** app: to open a plan or a machine's page, and to draw the screen again after an undo. */
+    /** app: to open a plan, a muscle group or a machine's page, and to draw the screen again after an undo. */
     constructor({ notebook, sheet, toast, app }) {
       this.notebook = notebook;
       this.sheet = sheet;
@@ -4821,14 +4920,17 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       this.app = app;
       this.root = byId('machines');
       this.planList = byId('planList');
+      this.groupList = byId('groupList');
       this.list = byId('machineList');
       this.listen();
     }
 
     render() {
       this.renderPlans();
-      byId('machinesCount').textContent = `${this.notebook.machines.length}, A to Z`;
-      this.list.innerHTML = this.notebook.machinesAZ().map(linkHtml).join('');
+      const machines = this.notebook.machinesAZ();
+      this.groupList.innerHTML = MachineList.GROUPS.map((group) => groupRowHtml(group, MachineList.mainIn(machines, group).length)).join('');
+      byId('machinesCount').textContent = `${machines.length}, A to Z`;
+      this.list.innerHTML = machines.map((machine) => machineLinkHtml(machine, MachineList.mainGroupOf(machine))).join('');
     }
 
     /* ---- Plans ---- */
@@ -4874,6 +4976,10 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
         const link = e.target.closest('[data-machine]');
         if (link) this.app.open({ view: 'machineStats', machineId: link.dataset.machine });
       });
+      this.groupList.addEventListener('click', (e) => {
+        const link = e.target.closest('[data-group]');
+        if (link) this.app.open({ view: 'group', group: link.dataset.group });
+      });
       byId('addPlanRow').addEventListener('click', (e) => {
         if (e.target.closest('.pencil-btn')) this.addPlan();
       });
@@ -4896,30 +5002,105 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     return (
       `<div class="row row--machine" role="listitem" tabindex="0" data-key="${escapeHtml(plan.id)}">` +
       `<div class="row-content"><span class="name">${name}</span>` +
-      `<span class="mark stat-value">${count} ${count === 1 ? 'machine' : 'machines'}${Icons.chevron}</span></div>` +
+      `<span class="mark stat-value">${Decide.machinesCount(count)}${Icons.chevron}</span></div>` +
       `<button class="row-delete" type="button" tabindex="-1" aria-label="Remove ${name}"><span>Delete</span></button>` +
       '</div>'
     );
   }
 
-  function linkHtml(machine) {
+  /** A muscle group to tap for its page, and how many machines it is the main group of. */
+  function groupRowHtml(group, count) {
     return (
-      `<button class="stat-link machine-link" type="button" data-machine="${escapeHtml(machine.id)}">` +
-      `<span>${escapeHtml(machine.name)}</span>${Icons.chevron}</button>`
+      `<button class="stat-link" type="button" data-group="${group}"><span>${group}</span>` +
+      `<span class="stat-value"><span class="pencil-note">${Decide.machinesCount(count)}</span>${Icons.chevron}</span></button>`
     );
   }
 
-  FN.machinesScreen = { MachinesScreen };
+  /**
+   * A machine to tap for its page, with its main group in pencil after its name (none: null).
+   * A screen reader hears what is written: "Leg press legs".
+   */
+  function machineLinkHtml(machine, group) {
+    const note = group ? `<span class="machine-group pencil-note">${group}</span>` : '';
+    return (
+      `<button class="stat-link machine-link" type="button" data-machine="${escapeHtml(machine.id)}">` +
+      `<span class="machine-name">${escapeHtml(machine.name)}</span>${note}${Icons.chevron}</button>`
+    );
+  }
+
+  FN.machinesScreen = { MachinesScreen, machineLinkHtml };
+})(globalThis.FN = globalThis.FN || {});
+</script>
+
+<script data-module="groupScreen">
+/**
+ * The page of one muscle group: first the machines it is the main group of, by what they work mostly;
+ * then the machines it is a second group of, each with its own main group. Tap a machine for its page.
+ */
+(function (FN) {
+  'use strict';
+  const { BLANK_ROW } = FN.config;
+  const { byId } = FN.dom;
+  const { MachineList } = FN.machineList;
+  const { Decide } = FN.decide;
+  const { machineLinkHtml } = FN.machinesScreen;
+
+  class GroupScreen {
+    /** app: to open a machine's page. */
+    constructor({ notebook, app }) {
+      this.notebook = notebook;
+      this.app = app;
+      this.root = byId('group');
+      this.title = byId('groupTitle');
+      this.body = byId('groupBody');
+      this.body.addEventListener('click', (e) => {
+        const link = e.target.closest('[data-machine]');
+        if (link) this.app.open({ view: 'machineStats', machineId: link.dataset.machine });
+      });
+    }
+
+    render({ group }) {
+      const machines = this.notebook.machinesAZ();
+      this.title.textContent = group.charAt(0).toUpperCase() + group.slice(1);
+      this.body.innerHTML = mainHtml(MachineList.mainIn(machines, group)) + BLANK_ROW + secondHtml(MachineList.secondIn(machines, group));
+    }
+  }
+
+  /* ---- Markup ---- */
+
+  /** The machines it is the main group of: under the name of each muscle, when it has more than one. */
+  function mainHtml(machines) {
+    const muscles = MachineList.byMuscle(machines);
+    const named = muscles.length > 1;
+    return sectionHtml('main group', machines.length) + muscles.map(([muscle, list]) => muscleHtml(named ? muscle : '', list)).join('');
+  }
+
+  /** The machines of one muscle, with its name in pencil above them ('' for none). */
+  function muscleHtml(muscle, machines) {
+    return (muscle ? `<div class="sub-title">${muscle}</div>` : '') + machines.map((machine) => machineLinkHtml(machine, null)).join('');
+  }
+
+  /** The machines it is a second group of, each with its own main group. */
+  function secondHtml(machines) {
+    return sectionHtml('second group', machines.length) + machines.map((machine) => machineLinkHtml(machine, MachineList.mainGroupOf(machine))).join('');
+  }
+
+  function sectionHtml(title, count) {
+    return `<h2 class="section-title section-with-count"><span>${title}</span><span class="section-count">${Decide.machinesCount(count)}</span></h2>`;
+  }
+
+  FN.groupScreen = { GroupScreen };
 })(globalThis.FN = globalThis.FN || {});
 </script>
 
 <script data-module="machineScreen">
 /**
- * The page of one machine: what it works, and your weights: on the ruled lines over time, and when the weight changed.
+ * The page of one machine: its muscle groups (tap one for its page), what it works, and your weights:
+ * on the ruled lines over time, and when the weight changed.
  */
 (function (FN) {
   'use strict';
-  const { MONTH_SHORT, BLANK_ROW } = FN.config;
+  const { MONTH_SHORT, BLANK_ROW, Icons } = FN.config;
   const { formatKg, escapeHtml } = FN.util;
   const { byId } = FN.dom;
   const { Calendar } = FN.calendar;
@@ -4935,24 +5116,49 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   const MAX_DATE_LABELS = 5;  // with more changes, the chart shows months instead of dates
 
   class MachineScreen {
-    constructor({ notebook }) {
+    /** app: to open the page of a muscle group. */
+    constructor({ notebook, app }) {
       this.notebook = notebook;
+      this.app = app;
       this.root = byId('machineStats');
       this.title = byId('machineStatsTitle');
       this.body = byId('machineStatsBody');
+      this.body.addEventListener('click', (e) => {
+        const link = e.target.closest('[data-group]');
+        if (link) this.app.open({ view: 'group', group: link.dataset.group });
+      });
     }
 
     render({ machineId }) {
       const machine = this.notebook.machine(machineId);
       const name = machine ? machine.name : 'Machine';
       this.title.textContent = name;
-      const about = machine ? MachineList.aboutOf(machine) : null;
       const points = Progress.machineHistory(this.notebook.lines, machineId);
-      this.body.innerHTML = aboutHtml(about) + weightsHtml(name, points, this.body.clientWidth || 326);
+      this.body.innerHTML = (machine ? listedHtml(machine) : '') + weightsHtml(name, points, this.body.clientWidth || 326);
     }
   }
 
   /* ---- Markup ---- */
+
+  /** What the list of machines says about a machine: its muscle groups, and what it works. Nothing for one not in it. */
+  function listedHtml(machine) {
+    return groupsHtml(MachineList.groupsOf(machine)) + aboutHtml(MachineList.aboutOf(machine));
+  }
+
+  /** The muscle groups of the machine, each to tap for its page: the main group, then the second groups. */
+  function groupsHtml(groups) {
+    if (!groups) return '';
+    return (
+      '<h2 class="section-title">muscle groups</h2>' +
+      groupLinkHtml('main', groups.main) +
+      groups.second.map((group, i) => groupLinkHtml(i === 0 ? 'second' : '', group)).join('') +
+      BLANK_ROW
+    );
+  }
+
+  function groupLinkHtml(label, group) {
+    return `<button class="group-link" type="button" data-group="${group}"><span class="label">${label}</span><span>${group}</span>${Icons.chevron}</button>`;
+  }
 
   /** What the machine works, and with what, as the list of machines says. Nothing when it says nothing. */
   function aboutHtml(about) {
@@ -5030,7 +5236,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 </script>
 
 <script data-module="app">
-/** Start-up and moving between the screens: notebook, settings, one plan, the machines, statistics, one machine. */
+/** Start-up and moving between the screens: notebook, settings, one plan, the machines, one muscle group, statistics, one machine. */
 (function (FN) {
   'use strict';
   const { STORAGE_KEY, PREFS_KEY, TIMER_KEY } = FN.config;
@@ -5046,6 +5252,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   const { PlanScreen } = FN.planScreen;
   const { MonthScreen } = FN.monthScreen;
   const { MachinesScreen } = FN.machinesScreen;
+  const { GroupScreen } = FN.groupScreen;
   const { MachineScreen } = FN.machineScreen;
   const { Decide } = FN.decide;
 
@@ -5066,6 +5273,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
         settings: new SettingsScreen(parts),
         plan: new PlanScreen(parts),
         machines: new MachinesScreen(parts),
+        group: new GroupScreen(parts),
         stats: new MonthScreen(parts),
         machineStats: new MachineScreen(parts),
       };
@@ -5077,7 +5285,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 
     /**
      * Shows a screen. `next` is { view }, or { view: 'machineStats', machineId } for a machine chart,
-     * or { view: 'plan', planId } for a plan. A plan that is gone shows the settings instead.
+     * { view: 'plan', planId } for a plan, or { view: 'group', group } for a muscle group.
+     * A plan that is gone, or a group that is none, shows plans and machines instead.
      */
     show(next) {
       const target = this.targetFor(next);
@@ -5110,7 +5319,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       document.documentElement.dataset.text = this.prefs.textSize;
     }
 
-    /** The screen to show for `next`: the notebook when there is no such screen, plans and machines when the plan is gone. */
+    /** The screen to show for `next`: the notebook when there is no such screen, plans and machines when its plan or group is not there. */
     targetFor(next) {
       return Decide.screenFor(next, Object.keys(this.screens), (planId) => !!this.notebook.plan(planId));
     }

@@ -48,7 +48,7 @@ test.describe('a machine\'s page', () => {
     await openMachine(page, 'Leg press');
     const info = page.locator('#machineStatsBody .info');
     await expect(info).toHaveText(['mostlyquads', 'alsoglutes, hamstrings', 'witha machine']);
-    await expect(page.locator('#machineStatsBody h2')).toHaveText(['what it works', 'your weights']);
+    await expect(page.locator('#machineStatsBody h2')).toHaveText(['muscle groups', 'what it works', 'your weights']);
     await expect(page.locator('#machineStatsBody .chart')).toBeVisible();
     const [about, chart] = await Promise.all([info.last().boundingBox(), page.locator('#machineStatsBody .chart').boundingBox()]);
     expect(about.y).toBeLessThan(chart.y);

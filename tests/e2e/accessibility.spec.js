@@ -74,6 +74,13 @@ test('the machines', async ({ page }) => {
   await expectAccessible(page);
 });
 
+test('a muscle group', async ({ page }) => {
+  await openMachines(page);
+  await page.locator('#groupList [data-group="legs"]').click();
+  await expect(page.locator('#groupTitle')).toHaveText('Legs');
+  await expectAccessible(page);
+});
+
 test('statistics: the month', async ({ page }) => {
   await page.getByRole('button', { name: 'Statistics' }).click();
   await expect(page.locator('#stats')).toBeVisible();

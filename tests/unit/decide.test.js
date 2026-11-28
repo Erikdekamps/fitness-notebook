@@ -177,6 +177,23 @@ test('screenFor: a screen that exists; the notebook when it does not; plans and 
   assert.deepEqual(Decide.screenFor({ view: 'settings', planId: 'gone' }, views, hasPlan), { view: 'settings', planId: 'gone' });
 });
 
+test('machinesCount: how many machines, in words', () => {
+  assert.equal(Decide.machinesCount(1), '1 machine');
+  assert.equal(Decide.machinesCount(0), '0 machines');
+  assert.equal(Decide.machinesCount(14), '14 machines');
+});
+
+test('screenFor: the page of a muscle group; plans and machines for a group that is not one', () => {
+  const views = ['notebook', 'machines', 'group'];
+  const hasPlan = () => false;
+  assert.deepEqual(Decide.screenFor({ view: 'group', group: 'legs' }, views, hasPlan), { view: 'group', group: 'legs' });
+  assert.deepEqual(Decide.screenFor({ view: 'group', group: 'core' }, views, hasPlan), { view: 'group', group: 'core' });
+  assert.deepEqual(Decide.screenFor({ view: 'group', group: 'cardio' }, views, hasPlan), { view: 'machines' });
+  assert.deepEqual(Decide.screenFor({ view: 'group' }, views, hasPlan), { view: 'machines' });
+  // Only a group's page asks about a group.
+  assert.deepEqual(Decide.screenFor({ view: 'machines', group: 'cardio' }, views, hasPlan), { view: 'machines', group: 'cardio' });
+});
+
 /* ---- More keys ---- */
 
 test('arrowStep: arrow up is one back, arrow down one on', () => {
