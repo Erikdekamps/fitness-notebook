@@ -42,6 +42,8 @@ At the top right of every main screen are four tabs: the notebook, plans and mac
 | Text size | [32-notebook-text-large.png](32-notebook-text-large.png) | The notebook in large text: a long line runs on to the next ruled line |
 | Machines | [33-machine-page.png](33-machine-page.png) | One machine: what it works mostly, what else, and with what; then your weights on it, here nothing yet |
 
+Not built yet: designs for muscle groups, and plans for a muscle group, are in [muscle-groups/](muscle-groups/README.md).
+
 ## Look
 
 - Paper `#e8d3bc`, ruled lines `#5a5048`, one line every 44 px (52 px with large text), stopping 20 px short of both edges.
