@@ -5018,14 +5018,13 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 
   /**
    * A machine to tap for its page, with its main group in pencil after its name (none: null).
-   * A screen reader hears it too: "Leg press, main group legs".
+   * A screen reader hears what is written: "Leg press legs".
    */
   function machineLinkHtml(machine, group) {
-    const name = escapeHtml(machine.name);
-    const [label, note] = group ? [` aria-label="${name}, main group ${group}"`, `<span class="machine-group pencil-note">${group}</span>`] : ['', ''];
+    const note = group ? `<span class="machine-group pencil-note">${group}</span>` : '';
     return (
-      `<button class="stat-link machine-link" type="button" data-machine="${escapeHtml(machine.id)}"${label}>` +
-      `<span class="machine-name">${name}</span>${note}${Icons.chevron}</button>`
+      `<button class="stat-link machine-link" type="button" data-machine="${escapeHtml(machine.id)}">` +
+      `<span class="machine-name">${escapeHtml(machine.name)}</span>${note}${Icons.chevron}</button>`
     );
   }
 

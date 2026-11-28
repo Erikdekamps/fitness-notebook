@@ -34,8 +34,8 @@ test('every machine in the list says its main group after its name; Dumbbells ha
   await expect(machineRow(page, 'Leg press').locator('.machine-group')).toHaveText('legs');
   await expect(machineRow(page, 'Dumbbells').locator('.machine-group')).toHaveCount(0);
   await expect(page.locator('#machineList .machine-group')).toHaveCount(146);
-  // A screen reader hears the group too: "Leg press, main group legs".
-  await expect(machineRow(page, 'Leg press')).toHaveAccessibleName('Leg press, main group legs');
+  // A screen reader hears the group too, as it is written.
+  await expect(machineRow(page, 'Leg press')).toHaveAccessibleName('Leg press legs');
 });
 
 test("a group's page: the machines it is the main group of, by muscle; then the ones it is a second group of, each with its own main group", async ({ page }) => {
