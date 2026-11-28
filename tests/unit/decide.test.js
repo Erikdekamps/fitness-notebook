@@ -177,6 +177,12 @@ test('screenFor: a screen that exists; the notebook when it does not; plans and 
   assert.deepEqual(Decide.screenFor({ view: 'settings', planId: 'gone' }, views, hasPlan), { view: 'settings', planId: 'gone' });
 });
 
+test('machinesCount: how many machines, in words', () => {
+  assert.equal(Decide.machinesCount(1), '1 machine');
+  assert.equal(Decide.machinesCount(0), '0 machines');
+  assert.equal(Decide.machinesCount(14), '14 machines');
+});
+
 test('screenFor: the page of a muscle group; plans and machines for a group that is not one', () => {
   const views = ['notebook', 'machines', 'group'];
   const hasPlan = () => false;

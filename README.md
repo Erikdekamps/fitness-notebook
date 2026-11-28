@@ -23,6 +23,8 @@ Logic lives in `<script data-testable>` blocks of `index.html`; only those are u
 
 ## Machines
 
-A new notebook has 147 machines, A to Z: the list in the `machineList` block of `index.html`, and Dumbbells. Machines are not added, renamed or removed. Each machine has its own page: what it works, and your weights on it.
+A new notebook has 147 machines, A to Z: the list in the `machineList` block of `index.html`, and Dumbbells. Machines are not added, renamed or removed. Each machine has its own page: its muscle groups, what it works, and your weights on it.
+
+There are six muscle groups: chest, back, shoulders, arms, legs and core. A machine's main group is the group of what it works mostly; its second groups are those of what else it works. Each group has its own page: the machines it is the main group of, by muscle, then the ones it is a second group of. Dumbbells is in no group.
 
 What each machine works comes from the list of exercises of [Workout Guide](https://github.com/bryllim/workout-guide) by Bryl Lim (`packages/workout-guide/manifest.json`, as it was on 27 August 2026, commit `aac599224bb9780305239607ef98540b7e0ce389`), under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Here it is in plainer words: "back of the shoulders" for rear delts. Changed this way, it is shared under the same license. The rest of the app keeps its own license (see `LICENSE`).

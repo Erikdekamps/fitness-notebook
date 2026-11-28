@@ -99,7 +99,10 @@ test('Dumbbells, and a machine of your own, have no muscle groups', async ({ pag
 });
 
 test('a notebook from before the list: a machine of its own is in no group; the groups count the machines of the list', async ({ page }) => {
-  await startWith(page, { machines: [{ id: 'm-leg-press', name: 'Leg press' }, { id: 'm-sled', name: 'Sled push' }], lines: [] });
+  await startWith(page, {
+    machines: [{ id: 'm-leg-press', name: 'Leg press' }, { id: 'm-sled', name: 'Sled push' }],
+    lines: [{ id: 'd', type: 'date', date: '2026-11-20' }, { id: 'l', type: 'machine', machineId: 'm-sled', name: 'Sled push', weight: 40, sets: 3, reps: 10 }],
+  });
   await openApp(page);
   await openMachines(page);
   await expect(machineRow(page, 'Sled push').locator('.machine-group')).toHaveCount(0);
