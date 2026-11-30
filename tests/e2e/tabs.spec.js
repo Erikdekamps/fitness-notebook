@@ -1,6 +1,6 @@
 /** The tabs at the top: notebook, plans and machines, statistics, settings. They stay while you switch and scroll. */
 import { test, expect } from './fixtures.js';
-import { machineRow, openApp, openMachines, tab } from './app.js';
+import { openApp, openMachines, tab } from './app.js';
 
 const SCREENS = [
   ['machines', 'Plans & machines'],
@@ -33,10 +33,11 @@ test('a tab screen has no back arrow; the tabs stay put while it scrolls', async
     await tab(page, screen).click();
     await expect(page.locator('section:not([hidden]) .back-btn')).toHaveCount(0);
   }
-  await tab(page, 'machines').click();
+  await tab(page, 'notebook').click(); // the notebook opens at its bottom
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
   const before = await tab(page, 'settings').boundingBox();
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(tab(page, 'settings')).toBeInViewport();
   expect((await tab(page, 'settings').boundingBox()).y).toBe(before.y);
   await tab(page, 'settings').click();
@@ -45,8 +46,8 @@ test('a tab screen has no back arrow; the tabs stay put while it scrolls', async
 
 test('a page below a tab has a back arrow and no tabs; back is the tab again', async ({ page }) => {
   await openMachines(page);
-  await machineRow(page, 'Leg press').click();
-  await expect(page.locator('#machineStatsTitle')).toHaveText('Leg press');
+  await page.locator('#groupList [data-group="quads"]').click();
+  await expect(page.locator('#groupTitle')).toHaveText('Quads');
   await expect(tabs(page)).toBeHidden();
   await page.locator('section:not([hidden]) .back-btn').click();
   await expect(page.locator('#machines')).toBeVisible();

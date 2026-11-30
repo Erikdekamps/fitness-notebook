@@ -22,15 +22,26 @@ export const stillness = (page) => page.waitForFunction(() => document.getAnimat
 export const actionButton = (page) => page.locator('#sheetAction');
 export const otherButton = (page) => page.locator('#sheetCancel');
 export const rows = (page) => page.locator('#lines .row');
-/**
- * A machine in a list of machines, by its whole name: other names can start the same (Leg press, Leg press calf raise).
- * `list` is the list: the one of every machine, or the one on a muscle group's page.
- */
-export const machineRow = (page, name, list = '#machineList') =>
-  page.locator(`${list} [data-machine]`).filter({ has: page.locator('.machine-name').getByText(name, { exact: true }) });
+/** A machine on a muscle group's page, by its whole name: other names can start the same (Leg press, Leg press calf raise). */
+export const machineRow = (page, name) =>
+  page.locator('#groupBody [data-machine]').filter({ has: page.locator('.machine-name').getByText(name, { exact: true }) });
 
-/** The names in the list of machines, top to bottom. */
-export const machineNames = (page) => page.locator('#machineList .machine-name').allTextContents();
+/** The names of every machine the notebook has. */
+export const machineNames = (page) => page.evaluate(() => /** @type {any} */ (window).FN.app.app.notebook.machines.map((m) => m.name));
+
+/** Opens a machine's page the way a person does: plans and machines, its main group, the machine. */
+export async function openMachine(page, group, name) {
+  await openMachines(page);
+  await page.locator(`#groupList [data-group="${group}"]`).click();
+  await machineRow(page, name).click();
+  await expect(page.locator('#machineStatsTitle')).toHaveText(name);
+}
+
+/** Opens the page of a machine in no muscle group (Dumbbells, your own): no list leads there, statistics does once it is logged. */
+export async function openMachineById(page, id) {
+  await page.evaluate((machineId) => /** @type {any} */ (window).FN.app.app.open({ view: 'machineStats', machineId }), id);
+  await expect(page.locator('#machineStats')).toBeVisible();
+}
 export const row = (page, text) => page.locator('#lines .row').filter({ hasText: text }).last();
 
 /** What each line of the last day says: the machine name, or the text. */

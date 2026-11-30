@@ -23,7 +23,7 @@ Logic lives in `<script data-testable>` blocks of `index.html`; only those are u
 
 ## Machines
 
-A new notebook has 149 machines, A to Z: the list in the `machineList` block of `index.html`, and Dumbbells. Machines are not added, renamed or removed. Each machine has its own page: its muscle groups, what it works, and your weights on it.
+A new notebook has 149 machines: the list in the `machineList` block of `index.html`, and Dumbbells. Machines are not added, renamed or removed. You find a machine on the page of its muscle group. Each machine has its own page: its muscle groups, what it works, and your weights on it.
 
 There are twelve muscle groups: chest, back, shoulders, biceps, triceps, forearms, abs, glutes, quads, hamstrings, inner thighs and calves. A machine's main group is the group of what it works mostly; its second groups are those of what else it works. Each group has its own page: the machines it is the main group of, by muscle, then the ones it is a second group of. Dumbbells is in no group.
 

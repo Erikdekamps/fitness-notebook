@@ -24,13 +24,13 @@ At the top right of every main screen are four tabs: the notebook, plans and mac
 | Settings | [14-settings-bring-back.png](14-settings-bring-back.png) | "bring a copy back": from a file, or from its text |
 | Statistics | [15-statistics-month.png](15-statistics-month.png) | This month: only an arrow back |
 | Statistics | [16-statistics-older-month.png](16-statistics-older-month.png) | An older month: arrows both ways |
-| Statistics | [17-statistics-machine.png](17-statistics-machine.png) | One machine: its muscle groups, what it works, then your weights and when they changed. The list of machines opens the same page |
+| Statistics | [17-statistics-machine.png](17-statistics-machine.png) | One machine: its muscle groups, what it works, then your weights and when they changed. A muscle group's page opens the same page |
 | Statistics | [18-statistics-machine-year.png](18-statistics-machine-year.png) | One machine with a year of data |
 | Plans | [19-new-plan-name.png](19-new-plan-name.png) | Plans and machines, "tap here to add a plan": name the plan |
 | Plans | [20-plan-empty.png](20-plan-empty.png) | The new plan, still empty |
 | Plans | [21-plan-add-machine.png](21-plan-add-machine.png) | Pick a machine. The panel comes back for the next machine |
 | Plans | [22-plan.png](22-plan.png) | One plan: machine names in order. Hold one, then drag it, to move it; drag left to take it out. Tap one to open its page, or the name at the top to change it |
-| Plans | [23-plans-and-machines.png](23-plans-and-machines.png) | The plans and machines tab: two plans, the twelve muscle groups, then every machine A to Z with its main group. Tap a plan to open it, drag it left to remove it; tap a group or a machine for its page. Machines are not added, renamed or removed |
+| Plans | [23-plans-and-machines.png](23-plans-and-machines.png) | The plans and machines tab: two plans, then the twelve muscle groups. Tap a plan to open it, drag it left to remove it; tap a group for its page and its machines. Machines are not added, renamed or removed |
 | A day from a plan | [24-new-date-plan.png](24-new-date-plan.png) | New date: the plan wheel on the right starts on "No plan". Pick a plan: its name shows after the date in brackets, its machines under it, in pencil |
 | A day from a plan | [25-plan-day-ready.png](25-plan-day-ready.png) | "Start Leg day": the panel opens on the first machine, with last time's kg and reps |
 | A day from a plan | [26-plan-log-next-set.png](26-plan-log-next-set.png) | After each set the panel comes back: "Log set 4", or on to the next machine |

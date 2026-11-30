@@ -34,16 +34,18 @@ test('statistics: this month, then one machine, then back', async ({ page }) => 
   await expect(page.locator('#notebook')).toBeVisible();
 });
 
-test('the machines: the 149 a notebook starts with, A to Z', async ({ page }) => {
+test("the machines: the 149 a notebook starts with; on a group's page, A to Z", async ({ page }) => {
+  expect(await machineNames(page)).toHaveLength(149);
   await openMachines(page);
-  const names = await machineNames(page);
-  expect(names).toHaveLength(149);
-  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  await page.locator('#groupList [data-group="biceps"]').click();
+  const names = await page.locator('#groupBody h2:first-of-type ~ [data-machine] .machine-name').allTextContents();
+  expect(names.slice(0, 12)).toEqual([...names.slice(0, 12)].sort((a, b) => a.localeCompare(b)));
 });
 
 test('the title line stays at the top while a screen scrolls', async ({ page }) => {
   await openMachines(page);
-  const title = page.locator('#machines .title-row');
+  await page.locator('#groupList [data-group="back"]').click();
+  const title = page.locator('#group .title-row');
   const before = await title.boundingBox();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
