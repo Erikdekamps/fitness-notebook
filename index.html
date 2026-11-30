@@ -1029,19 +1029,19 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   /** What each machine works, by its name in the list. */
   const ABOUT = new Map(LIST);
 
-  /** The muscle groups, in the order they are shown. */
-  const GROUPS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'];
+  /** The muscle groups, in the order they are shown: top to bottom. */
+  const GROUPS = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'abs', 'glutes', 'quads', 'hamstrings', 'inner thighs', 'calves'];
   /** The muscle group of each muscle the list names. Cardio is in none. */
   const GROUP_OF = new Map([
     ['chest', 'chest'],
     ['back', 'back'], ['lats', 'back'], ['upper back', 'back'], ['lower back', 'back'], ['back of the body', 'back'],
     ['shoulders', 'shoulders'], ['back of the shoulders', 'shoulders'],
-    ['biceps', 'arms'], ['triceps', 'arms'], ['forearms', 'arms'], ['grip', 'arms'],
-    ['quads', 'legs'], ['glutes', 'legs'], ['hamstrings', 'legs'], ['calves', 'legs'], ['inner thighs', 'legs'],
-    ['core', 'core'],
+    ['biceps', 'biceps'], ['triceps', 'triceps'], ['forearms', 'forearms'], ['grip', 'forearms'],
+    ['core', 'abs'],
+    ['glutes', 'glutes'], ['quads', 'quads'], ['hamstrings', 'hamstrings'], ['inner thighs', 'inner thighs'], ['calves', 'calves'],
   ]);
-  /** A muscle that is one more group too: the back of the body (deadlifts) is the legs as well. */
-  const ALSO_GROUP = new Map([['back of the body', 'legs']]);
+  /** A muscle that is more groups too: the back of the body (deadlifts) is the glutes and hamstrings as well. */
+  const ALSO_GROUPS = new Map([['back of the body', ['glutes', 'hamstrings']]]);
 
   const MachineList = {
     LIST,
@@ -1091,7 +1091,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       const about = MachineList.aboutOf(machine);
       if (!about) return null;
       const main = GROUP_OF.get(about.mostly);
-      const others = about.also.split(', ').map((muscle) => GROUP_OF.get(muscle)).concat(ALSO_GROUP.get(about.mostly));
+      const others = about.also.split(', ').map((muscle) => GROUP_OF.get(muscle)).concat(ALSO_GROUPS.get(about.mostly)); // undefined for most: no group
       return { main, second: GROUPS.filter((group) => group !== main && others.includes(group)) };
     },
 
