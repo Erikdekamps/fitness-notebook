@@ -3,17 +3,11 @@
  * machine works comes from (credited in README.md, not in the app); and no drawings anywhere.
  */
 import { test, expect } from './fixtures.js';
-import { actionButton, backTo, bringBack, machineNames, machineRow, openApp, openMachines, openSettings, pick, startWith } from './app.js';
+import { actionButton, backTo, bringBack, machineNames, openApp, openMachine, openMachineById, openMachines, openSettings, pick, startWith } from './app.js';
 
 const SLED = [{ id: 'm-sled', name: 'Sled push' }];
 const SLED_LINES = [{ id: 'd', type: 'date', date: '2026-11-20' }, { id: 'l', type: 'machine', machineId: 'm-sled', name: 'Sled push', weight: 40, sets: 3, reps: 10 }];
 
-/** Opens the page of a machine from the list of machines. */
-async function openMachine(page, name) {
-  await openMachines(page);
-  await machineRow(page, name).click();
-  await expect(page.locator('#machineStatsTitle')).toHaveText(name);
-}
 
 test('no screen or panel shows a drawing, or asks for one', async ({ page }) => {
   const asked = [];
@@ -25,27 +19,25 @@ test('no screen or panel shows a drawing, or asks for one', async ({ page }) => 
   await pick(page, 'Machine', 'Leg press');
   await expect(page.locator('img')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await openMachine(page, 'Leg press');
+  await openMachine(page, 'quads', 'Leg press');
   await expect(page.locator('img')).toHaveCount(0);
   await page.locator('section:not([hidden]) .back-btn').click();
-  await expect(page.locator('#machines')).toBeVisible();
+  await expect(page.locator('#group')).toBeVisible();
   await expect(page.locator('img')).toHaveCount(0);
   expect(asked).toEqual([]);
 });
 
-test('the list of machines: tap a machine to open its page; back goes to the list', async ({ page }) => {
+test("a group's machines: tap a machine to open its page; back goes to the group", async ({ page }) => {
   await openApp(page);
-  await openMachines(page);
-  await machineRow(page, 'Hack squat').click();
-  await expect(page.locator('#machineStatsTitle')).toHaveText('Hack squat');
+  await openMachine(page, 'quads', 'Hack squat');
   await page.locator('section:not([hidden]) .back-btn').click();
-  await expect(page.locator('#machines')).toBeVisible();
+  await expect(page.locator('#groupTitle')).toHaveText('Quads');
 });
 
 test.describe('a machine\'s page', () => {
   test('what it works, and with what; then your weights', async ({ page }) => {
     await openApp(page);
-    await openMachine(page, 'Leg press');
+    await openMachine(page, 'quads', 'Leg press');
     const info = page.locator('#machineStatsBody .info');
     await expect(info).toHaveText(['mostlyquads', 'alsoglutes, hamstrings', 'witha machine']);
     await expect(page.locator('#machineStatsBody h2')).toHaveText(['muscle groups', 'what it works', 'your weights']);
@@ -56,14 +48,14 @@ test.describe('a machine\'s page', () => {
 
   test('a machine that works nothing else says only what it works mostly', async ({ page }) => {
     await openApp(page);
-    await openMachine(page, 'Leg extension');
+    await openMachine(page, 'quads', 'Leg extension');
     await expect(page.locator('#machineStatsBody .info')).toHaveText(['mostlyquads', 'witha machine']);
     await expect(page.locator('#machineStatsBody')).toContainText('nothing logged yet');
   });
 
   test('Dumbbells: nothing about what it works, only your weights', async ({ page }) => {
     await openApp(page);
-    await openMachine(page, 'Dumbbells');
+    await openMachineById(page, 'm-dumbbells');
     await expect(page.locator('#machineStatsBody .info')).toHaveCount(0);
     await expect(page.locator('#machineStatsBody h2')).toHaveText(['your weights']);
   });
@@ -71,7 +63,7 @@ test.describe('a machine\'s page', () => {
   test('a machine of your own, from before the list: nothing about what it works, only your weights', async ({ page }) => {
     await startWith(page, { machines: SLED, lines: SLED_LINES });
     await openApp(page);
-    await openMachine(page, 'Sled push');
+    await openMachineById(page, 'm-sled');
     await expect(page.locator('#machineStatsBody .info')).toHaveCount(0);
     await expect(page.locator('#machineStatsBody h2')).toHaveText(['your weights']);
     await expect(page.locator('#machineStatsBody .chart')).toBeVisible();
@@ -120,12 +112,11 @@ test.describe('a notebook from before the list', () => {
     await openApp(page);
     await openMachines(page);
     const names = await machineNames(page);
-    expect(names).toHaveLength(147); // its 2, and 145 more: Leg press was there already
+    expect(names).toHaveLength(149); // its 2, and 147 more: Leg press was there already
     expect(names.filter((n) => n === 'Leg press')).toHaveLength(1);
     expect(names).toContain('Sled push');
     await page.reload();
-    await openMachines(page);
-    await expect(page.locator('#machineList [data-machine]')).toHaveCount(147);
+    expect(await machineNames(page)).toHaveLength(149);
   });
 
   test('a machine renamed, or named the way another app names it, takes its name in the list, in the notebook too', async ({ page }) => {
@@ -151,14 +142,14 @@ test.describe('a notebook from before the list', () => {
     await actionButton(page).click(); // Replace my notebook
     await backTo(page, 'notebook');
     await openMachines(page);
-    expect(await machineNames(page)).toHaveLength(147);
+    expect(await machineNames(page)).toHaveLength(149);
   });
 
   test('the drawing a machine had is left out of the saved notebook', async ({ page }) => {
     await startWith(page, { ...OLD, machines: [{ id: 'm-leg-press', name: 'Leg press', picture: 'leg-press' }] });
     await openApp(page);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fitness-notebook.v1')));
-    expect(saved.machines).toHaveLength(146);
+    expect(saved.machines).toHaveLength(148);
     expect(saved.machines[0]).toEqual({ id: 'm-leg-press', name: 'Leg press' });
     expect(saved.machines.filter((m) => 'picture' in m)).toEqual([]);
   });

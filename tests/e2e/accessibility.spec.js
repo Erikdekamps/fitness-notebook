@@ -76,8 +76,8 @@ test('the machines', async ({ page }) => {
 
 test('a muscle group', async ({ page }) => {
   await openMachines(page);
-  await page.locator('#groupList [data-group="legs"]').click();
-  await expect(page.locator('#groupTitle')).toHaveText('Legs');
+  await page.locator('#groupList [data-group="back"]').click();
+  await expect(page.locator('#groupTitle')).toHaveText('Back');
   await expectAccessible(page);
 });
 

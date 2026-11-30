@@ -186,9 +186,9 @@ test('machinesCount: how many machines, in words', () => {
 test('screenFor: the page of a muscle group; plans and machines for a group that is not one', () => {
   const views = ['notebook', 'machines', 'group'];
   const hasPlan = () => false;
-  assert.deepEqual(Decide.screenFor({ view: 'group', group: 'legs' }, views, hasPlan), { view: 'group', group: 'legs' });
-  assert.deepEqual(Decide.screenFor({ view: 'group', group: 'core' }, views, hasPlan), { view: 'group', group: 'core' });
-  assert.deepEqual(Decide.screenFor({ view: 'group', group: 'cardio' }, views, hasPlan), { view: 'machines' });
+  assert.deepEqual(Decide.screenFor({ view: 'group', group: 'quads' }, views, hasPlan), { view: 'group', group: 'quads' });
+  assert.deepEqual(Decide.screenFor({ view: 'group', group: 'inner thighs' }, views, hasPlan), { view: 'group', group: 'inner thighs' });
+  assert.deepEqual(Decide.screenFor({ view: 'group', group: 'legs' }, views, hasPlan), { view: 'machines' });
   assert.deepEqual(Decide.screenFor({ view: 'group' }, views, hasPlan), { view: 'machines' });
   // Only a group's page asks about a group.
   assert.deepEqual(Decide.screenFor({ view: 'machines', group: 'cardio' }, views, hasPlan), { view: 'machines', group: 'cardio' });

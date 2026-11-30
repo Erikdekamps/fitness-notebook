@@ -703,9 +703,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     <div class="blank" aria-hidden="true"></div>
     <h2 class="section-title">muscle groups</h2>
     <div id="groupList"></div>
-    <div class="blank" aria-hidden="true"></div>
-    <h2 class="section-title section-with-count"><span>machines</span><span id="machinesCount" class="section-count"></span></h2>
-    <div id="machineList"></div>
     <div class="filler" aria-hidden="true"></div>
   </div>
 </section>
@@ -956,6 +953,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     ['Elevated split squat', 'quads; glutes, core; dumbbells'], ['EZ-bar curl', 'biceps; forearms; a barbell'],
     ['Face pull', 'upper back; back of the shoulders, shoulders; a cable'], ['Fly', 'chest; shoulders; a machine'],
     ['Front raise', 'shoulders; chest; dumbbells'], ['Front squat', 'quads; core, glutes; a barbell'],
+    ['Glute ham raise', 'hamstrings; glutes, calves; a machine'],
     ['Glute kickback', 'glutes; hamstrings; a machine'], ['Goblet squat', 'quads; glutes, core; dumbbells'],
     ['Good morning', 'hamstrings; glutes, lower back; a barbell'], ['Hack squat', 'quads; glutes; a machine'],
     ['Hammer curl', 'biceps; forearms; dumbbells'], ['Heels-up goblet squat', 'quads; glutes, core; dumbbells'],
@@ -983,7 +981,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     ['Rear delt raise', 'back of the shoulders; upper back; dumbbells'], ['Reverse curl', 'forearms; biceps; a barbell'],
     ['Reverse hyper', 'glutes; hamstrings, lower back; a machine'], ['Reverse lunge', 'quads; glutes, hamstrings; dumbbells'],
     ['Romanian deadlift', 'hamstrings; glutes, lower back; a barbell'], ['Rope hammer curl', 'biceps; forearms; a cable'],
-    ['Rope pushdown', 'triceps; shoulders; a cable'], ['Row rear deltoid', 'back of the shoulders; upper back; a machine'],
+    ['Rope pushdown', 'triceps; shoulders; a cable'], ['Rotary torso', 'core; ; a machine'], ['Row rear deltoid', 'back of the shoulders; upper back; a machine'],
     ['Russian twist', 'core; shoulders; dumbbells'], ['Seated calf raise', 'calves; ; a machine'],
     ['Seated dumbbell press', 'shoulders; triceps; dumbbells'], ['Seated leg curl', 'hamstrings; calves; a machine'],
     ['Seated row', 'back; biceps, back of the shoulders; a cable'], ['Shoulder press', 'shoulders; triceps; a machine'],
@@ -1029,19 +1027,19 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   /** What each machine works, by its name in the list. */
   const ABOUT = new Map(LIST);
 
-  /** The muscle groups, in the order they are shown. */
-  const GROUPS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'];
+  /** The muscle groups, in the order they are shown: top to bottom. */
+  const GROUPS = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'abs', 'glutes', 'quads', 'hamstrings', 'inner thighs', 'calves'];
   /** The muscle group of each muscle the list names. Cardio is in none. */
   const GROUP_OF = new Map([
     ['chest', 'chest'],
     ['back', 'back'], ['lats', 'back'], ['upper back', 'back'], ['lower back', 'back'], ['back of the body', 'back'],
     ['shoulders', 'shoulders'], ['back of the shoulders', 'shoulders'],
-    ['biceps', 'arms'], ['triceps', 'arms'], ['forearms', 'arms'], ['grip', 'arms'],
-    ['quads', 'legs'], ['glutes', 'legs'], ['hamstrings', 'legs'], ['calves', 'legs'], ['inner thighs', 'legs'],
-    ['core', 'core'],
+    ['biceps', 'biceps'], ['triceps', 'triceps'], ['forearms', 'forearms'], ['grip', 'forearms'],
+    ['core', 'abs'],
+    ['glutes', 'glutes'], ['quads', 'quads'], ['hamstrings', 'hamstrings'], ['inner thighs', 'inner thighs'], ['calves', 'calves'],
   ]);
-  /** A muscle that is one more group too: the back of the body (deadlifts) is the legs as well. */
-  const ALSO_GROUP = new Map([['back of the body', 'legs']]);
+  /** A muscle that is more groups too: the back of the body (deadlifts) is the glutes and hamstrings as well. */
+  const ALSO_GROUPS = new Map([['back of the body', ['glutes', 'hamstrings']]]);
 
   const MachineList = {
     LIST,
@@ -1091,7 +1089,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       const about = MachineList.aboutOf(machine);
       if (!about) return null;
       const main = GROUP_OF.get(about.mostly);
-      const others = about.also.split(', ').map((muscle) => GROUP_OF.get(muscle)).concat(ALSO_GROUP.get(about.mostly));
+      const others = about.also.split(', ').map((muscle) => GROUP_OF.get(muscle)).concat(ALSO_GROUPS.get(about.mostly)); // undefined for most: no group
       return { main, second: GROUPS.filter((group) => group !== main && others.includes(group)) };
     },
 
@@ -4898,8 +4896,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 <script data-module="machinesScreen">
 /**
  * The tab with plans and machines. First the plans, in your own order: tap one to open it, hold one then drag it
- * to move it, drag it left to remove it. Then the muscle groups: tap one for its page. Then every machine, A to Z,
- * with its main group: tap one to open its page. Machines are not added, renamed or removed.
+ * to move it, drag it left to remove it. Then the muscle groups: tap one for its page and its machines.
+ * Machines are not added, renamed or removed.
  */
 (function (FN) {
   'use strict';
@@ -4912,7 +4910,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   const { HoldSort } = FN.holdSort;
 
   class MachinesScreen {
-    /** app: to open a plan, a muscle group or a machine's page, and to draw the screen again after an undo. */
+    /** app: to open a plan or a muscle group, and to draw the screen again after an undo. */
     constructor({ notebook, sheet, toast, app }) {
       this.notebook = notebook;
       this.sheet = sheet;
@@ -4921,7 +4919,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       this.root = byId('machines');
       this.planList = byId('planList');
       this.groupList = byId('groupList');
-      this.list = byId('machineList');
       this.listen();
     }
 
@@ -4929,8 +4926,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       this.renderPlans();
       const machines = this.notebook.machinesAZ();
       this.groupList.innerHTML = MachineList.GROUPS.map((group) => groupRowHtml(group, MachineList.mainIn(machines, group).length)).join('');
-      byId('machinesCount').textContent = `${machines.length}, A to Z`;
-      this.list.innerHTML = machines.map((machine) => machineLinkHtml(machine, MachineList.mainGroupOf(machine))).join('');
     }
 
     /* ---- Plans ---- */
@@ -4972,10 +4967,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     }
 
     listen() {
-      this.list.addEventListener('click', (e) => {
-        const link = e.target.closest('[data-machine]');
-        if (link) this.app.open({ view: 'machineStats', machineId: link.dataset.machine });
-      });
       this.groupList.addEventListener('click', (e) => {
         const link = e.target.closest('[data-group]');
         if (link) this.app.open({ view: 'group', group: link.dataset.group });
@@ -5016,19 +5007,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     );
   }
 
-  /**
-   * A machine to tap for its page, with its main group in pencil after its name (none: null).
-   * A screen reader hears what is written: "Leg press legs".
-   */
-  function machineLinkHtml(machine, group) {
-    const note = group ? `<span class="machine-group pencil-note">${group}</span>` : '';
-    return (
-      `<button class="stat-link machine-link" type="button" data-machine="${escapeHtml(machine.id)}">` +
-      `<span class="machine-name">${escapeHtml(machine.name)}</span>${note}${Icons.chevron}</button>`
-    );
-  }
-
-  FN.machinesScreen = { MachinesScreen, machineLinkHtml };
+  FN.machinesScreen = { MachinesScreen };
 })(globalThis.FN = globalThis.FN || {});
 </script>
 
@@ -5039,11 +5018,11 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
  */
 (function (FN) {
   'use strict';
-  const { BLANK_ROW } = FN.config;
+  const { BLANK_ROW, Icons } = FN.config;
+  const { escapeHtml } = FN.util;
   const { byId } = FN.dom;
   const { MachineList } = FN.machineList;
   const { Decide } = FN.decide;
-  const { machineLinkHtml } = FN.machinesScreen;
 
   class GroupScreen {
     /** app: to open a machine's page. */
@@ -5087,6 +5066,18 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 
   function sectionHtml(title, count) {
     return `<h2 class="section-title section-with-count"><span>${title}</span><span class="section-count">${Decide.machinesCount(count)}</span></h2>`;
+  }
+
+  /**
+   * A machine to tap for its page, with its main group in pencil after its name (none: null).
+   * A screen reader hears what is written: "Leg press legs".
+   */
+  function machineLinkHtml(machine, group) {
+    const note = group ? `<span class="machine-group pencil-note">${group}</span>` : '';
+    return (
+      `<button class="stat-link machine-link" type="button" data-machine="${escapeHtml(machine.id)}">` +
+      `<span class="machine-name">${escapeHtml(machine.name)}</span>${note}${Icons.chevron}</button>`
+    );
   }
 
   FN.groupScreen = { GroupScreen };

@@ -15,15 +15,15 @@ test('a line written in the panel is no machine', async ({ page }) => {
   expect(await machineNames(page)).not.toContain('Bike 15 min');
 });
 
-test('the tab says how many machines there are, and lists them all', async ({ page }) => {
+test('the tab has the plans and the muscle groups; no list of every machine', async ({ page }) => {
   await expect(page.locator('#machinesTitle')).toHaveText('Plans & machines');
-  await expect(page.locator('#machinesCount')).toHaveText('147, A to Z');
-  await expect(page.locator('#machineList [data-machine]')).toHaveCount(147);
+  await expect(page.locator('#machines h2')).toHaveText(['plans', 'muscle groups']);
+  await expect(page.locator('#machines [data-machine]')).toHaveCount(0);
 });
 
 test('machines are not added, renamed or removed', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'tap here to add a machine' })).toHaveCount(0);
-  await expect(page.locator('#machineList .row-delete')).toHaveCount(0);
+  await expect(page.locator('#groupList .row-delete')).toHaveCount(0);
   await expect(page.getByRole('textbox')).toHaveCount(0);
 });
 
