@@ -2,7 +2,7 @@
 
 Screenshots of the app, one per screen, in the order you meet them. Every screen is 390 × 844 (iPhone 13), taken at 2×.
 
-They are pictures of the real `index.html`, so they show what is built. A new notebook has 147 machines and five example days. The numbers and dates are examples: "today" is 23/11. Screens 15, 16 and 18 use a made-up year of training.
+They are pictures of the real `index.html`, so they show what is built. A new notebook has 149 machines and five example days. The numbers and dates are examples: "today" is 23/11. Screens 15, 16 and 18 use a made-up year of training.
 
 At the top right of every main screen are four tabs: the notebook, plans and machines, statistics, settings. The open one is underlined. They stay while the screen scrolls; a page below a tab (one plan, one machine) has a back arrow instead.
 

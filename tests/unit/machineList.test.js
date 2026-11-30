@@ -11,11 +11,11 @@ const LISTED = MachineList.LIST.map(([name]) => name);
 
 /* ---- The list ---- */
 
-test('the list: 146 machines A to Z, every name once, every id once', () => {
-  assert.equal(LISTED.length, 146);
+test('the list: 148 machines A to Z, every name once, every id once', () => {
+  assert.equal(LISTED.length, 148);
   assert.deepEqual(Notebook.sortMachines(LISTED.map((name) => ({ name }))).map((m) => m.name), LISTED);
-  assert.equal(new Set(LISTED.map((n) => n.toLowerCase())).size, 146);
-  assert.equal(new Set(LISTED.map(MachineList.idFor)).size, 146);
+  assert.equal(new Set(LISTED.map((n) => n.toLowerCase())).size, 148);
+  assert.equal(new Set(LISTED.map(MachineList.idFor)).size, 148);
   assert.ok(!LISTED.includes('Dumbbells')); // a new notebook gets it too, but it works nothing in particular
 });
 
@@ -105,12 +105,12 @@ test('named: a machine takes its name in the list; one not in the list, or whose
     { id: 'b', name: 'Seated Leg curl' },
     { id: 'c', name: 'Pull up' },
     { id: 'd', name: 'pull-up' },
-    { id: 'e', name: 'Rotary torso' },
+    { id: 'e', name: 'Ab coaster' },
     { id: 'f', name: 'Leg press' },
     { id: 'm-fly', name: 'Pec fly' },
   ];
   const named = MachineList.named(machines);
-  assert.deepEqual(named.map((m) => m.name), ['Squat', 'Seated leg curl', 'Pull up', 'Pull-up', 'Rotary torso', 'Leg press', 'Fly']);
+  assert.deepEqual(named.map((m) => m.name), ['Squat', 'Seated leg curl', 'Pull up', 'Pull-up', 'Ab coaster', 'Leg press', 'Fly']);
   assert.deepEqual(named[0], { id: 'a', name: 'Squat' });
   assert.equal(named[4], machines[4]);
   assert.equal(named[5], machines[5]); // a machine that has its name already is left as it is
@@ -119,7 +119,7 @@ test('named: a machine takes its name in the list; one not in the list, or whose
 
 test('missing: a machine of the list is there when a machine has its name, one of its other names, or its id', () => {
   const missing = MachineList.missing([{ id: 'm-1', name: 'SQUAT' }, { id: 'm-2', name: 'Bench press (barbell)' }, { id: 'm-leg-press', name: 'Leg press 45°' }]);
-  assert.equal(missing.length, 143);
+  assert.equal(missing.length, 145);
   assert.ok(!missing.some((m) => ['Squat', 'Bench press', 'Leg press'].includes(m.name)));
   assert.deepEqual(missing[0], { id: 'm-abdominal', name: 'Abdominal' });
 });
@@ -136,7 +136,7 @@ test('missing: a machine of the list gets a new id when its usual one is taken b
 
 test('complete: machines from before the list keep theirs, and get the machines of the list they lack', () => {
   const machines = MachineList.complete([legPress, ownMachine]);
-  assert.equal(machines.length, 2 + 145);
+  assert.equal(machines.length, 2 + 147);
   assert.deepEqual(machines.slice(0, 2), [legPress, ownMachine]);
   assert.ok(machines.slice(2).every((m) => m.id === MachineList.idFor(m.name)));
   assert.equal(machines.filter((m) => m.name === 'Leg press').length, 1);
@@ -146,7 +146,7 @@ test('complete: machines from before the list keep theirs, and get the machines 
 test('complete: a machine renamed, or named the way another app names it, takes its name in the list, and no second machine is added for it', () => {
   const machines = MachineList.complete([{ id: 'm-h1', name: 'Squat (barbell)' }, { id: 'm-leg-press', name: 'Seated leg press' }]);
   assert.deepEqual(machines.slice(0, 2), [{ id: 'm-h1', name: 'Squat' }, { id: 'm-leg-press', name: 'Leg press' }]);
-  assert.equal(machines.length, 146);
+  assert.equal(machines.length, 148);
   assert.equal(machines.filter((m) => m.name === 'Squat' || m.name === 'Leg press').length, 2);
 });
 
@@ -161,7 +161,7 @@ test('complete: a notebook with every machine stays as it is; one without machin
 
 const listed = (name) => ({ id: MachineList.idFor(name), name });
 const names = (machines) => machines.map((m) => m.name);
-const ALL = Notebook.exampleData().machines; // the 146 of the list and Dumbbells, A to Z
+const ALL = Notebook.exampleData().machines; // the 148 of the list and Dumbbells, A to Z
 
 test('GROUPS: twelve muscle groups, top to bottom', () => {
   assert.deepEqual(MachineList.GROUPS, ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'abs', 'glutes', 'quads', 'hamstrings', 'inner thighs', 'calves']);
@@ -225,11 +225,11 @@ test('mainGroupOf: the main group of a machine; null for a machine not in the li
 
 test('mainIn: the machines a group is the main group of, in the order given; every machine of the list in one group', () => {
   const counts = MachineList.GROUPS.map((group) => MachineList.mainIn(ALL, group).length);
-  assert.deepEqual(counts, [14, 26, 18, 12, 12, 3, 10, 15, 20, 10, 2, 4]);
-  assert.equal(counts.reduce((a, b) => a + b), 146); // Dumbbells is in none
+  assert.deepEqual(counts, [14, 26, 18, 12, 12, 3, 11, 15, 20, 11, 2, 4]);
+  assert.equal(counts.reduce((a, b) => a + b), 148); // Dumbbells is in none
   assert.deepEqual(names(MachineList.mainIn(ALL, 'abs')), [
     'Abdominal', 'Cable crunch', 'Cable Pallof hold', 'Cable woodchop', "Captain's chair",
-    'Dumbbell side bend', 'Kneeling Pallof press', 'Pallof press', 'Russian twist', 'Weighted crunch',
+    'Dumbbell side bend', 'Kneeling Pallof press', 'Pallof press', 'Rotary torso', 'Russian twist', 'Weighted crunch',
   ]);
   assert.deepEqual(names(MachineList.mainIn([ownMachine, listed('Squat'), legPress], 'quads')), ['Squat', 'Leg press']);
   assert.deepEqual(MachineList.mainIn(ALL, 'cardio'), []);
@@ -237,8 +237,8 @@ test('mainIn: the machines a group is the main group of, in the order given; eve
 
 test('secondIn: the machines a group is a second group of, in the order given', () => {
   const counts = MachineList.GROUPS.map((group) => MachineList.secondIn(ALL, group).length);
-  assert.deepEqual(counts, [7, 18, 38, 18, 17, 15, 28, 35, 7, 24, 3, 3]);
-  assert.deepEqual(names(MachineList.secondIn(ALL, 'calves')), ['Leg curl', 'Lying leg curl', 'Seated leg curl']);
+  assert.deepEqual(counts, [7, 18, 38, 18, 17, 15, 28, 36, 7, 24, 3, 4]);
+  assert.deepEqual(names(MachineList.secondIn(ALL, 'calves')), ['Glute ham raise', 'Leg curl', 'Lying leg curl', 'Seated leg curl']);
   assert.deepEqual(names(MachineList.secondIn([ownMachine, listed('Squat'), legPress], 'abs')), ['Squat']);
 });
 

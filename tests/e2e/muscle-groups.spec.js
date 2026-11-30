@@ -24,7 +24,7 @@ test('the tab lists the twelve muscle groups between the plans and the machines,
   await openApp(page);
   await openMachines(page);
   await expect(page.locator('#machines h2')).toHaveText(['plans', 'muscle groups', /^machines/]);
-  await expect(groupRows(page)).toHaveText(['chest14 machines', 'back26 machines', 'shoulders18 machines', 'biceps12 machines', 'triceps12 machines', 'forearms3 machines', 'abs10 machines', 'glutes15 machines', 'quads20 machines', 'hamstrings10 machines', 'inner thighs2 machines', 'calves4 machines']);
+  await expect(groupRows(page)).toHaveText(['chest14 machines', 'back26 machines', 'shoulders18 machines', 'biceps12 machines', 'triceps12 machines', 'forearms3 machines', 'abs11 machines', 'glutes15 machines', 'quads20 machines', 'hamstrings11 machines', 'inner thighs2 machines', 'calves4 machines']);
 });
 
 test('every machine in the list says its main group after its name; Dumbbells has none', async ({ page }) => {
@@ -33,7 +33,7 @@ test('every machine in the list says its main group after its name; Dumbbells ha
   await expect(machineRow(page, 'Abdominal').locator('.machine-group')).toHaveText('abs');
   await expect(machineRow(page, 'Leg press').locator('.machine-group')).toHaveText('quads');
   await expect(machineRow(page, 'Dumbbells').locator('.machine-group')).toHaveCount(0);
-  await expect(page.locator('#machineList .machine-group')).toHaveCount(146);
+  await expect(page.locator('#machineList .machine-group')).toHaveCount(148);
   // A screen reader hears the group too, as it is written.
   await expect(machineRow(page, 'Leg press')).toHaveAccessibleName('Leg press quads');
 });
@@ -103,7 +103,7 @@ test('a notebook from before the list: a machine of its own is in no group; the 
   await openApp(page);
   await openMachines(page);
   await expect(machineRow(page, 'Sled push').locator('.machine-group')).toHaveCount(0);
-  await expect(groupRows(page)).toHaveText(['chest14 machines', 'back26 machines', 'shoulders18 machines', 'biceps12 machines', 'triceps12 machines', 'forearms3 machines', 'abs10 machines', 'glutes15 machines', 'quads20 machines', 'hamstrings10 machines', 'inner thighs2 machines', 'calves4 machines']);
+  await expect(groupRows(page)).toHaveText(['chest14 machines', 'back26 machines', 'shoulders18 machines', 'biceps12 machines', 'triceps12 machines', 'forearms3 machines', 'abs11 machines', 'glutes15 machines', 'quads20 machines', 'hamstrings11 machines', 'inner thighs2 machines', 'calves4 machines']);
 });
 
 test('the page of a group that is not one, as an old history entry might ask for, is plans and machines', async ({ page }) => {

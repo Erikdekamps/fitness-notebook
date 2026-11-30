@@ -17,8 +17,8 @@ test('a line written in the panel is no machine', async ({ page }) => {
 
 test('the tab says how many machines there are, and lists them all', async ({ page }) => {
   await expect(page.locator('#machinesTitle')).toHaveText('Plans & machines');
-  await expect(page.locator('#machinesCount')).toHaveText('147, A to Z');
-  await expect(page.locator('#machineList [data-machine]')).toHaveCount(147);
+  await expect(page.locator('#machinesCount')).toHaveText('149, A to Z');
+  await expect(page.locator('#machineList [data-machine]')).toHaveCount(149);
 });
 
 test('machines are not added, renamed or removed', async ({ page }) => {

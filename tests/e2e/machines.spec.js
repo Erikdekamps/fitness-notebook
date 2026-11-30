@@ -120,12 +120,12 @@ test.describe('a notebook from before the list', () => {
     await openApp(page);
     await openMachines(page);
     const names = await machineNames(page);
-    expect(names).toHaveLength(147); // its 2, and 145 more: Leg press was there already
+    expect(names).toHaveLength(149); // its 2, and 147 more: Leg press was there already
     expect(names.filter((n) => n === 'Leg press')).toHaveLength(1);
     expect(names).toContain('Sled push');
     await page.reload();
     await openMachines(page);
-    await expect(page.locator('#machineList [data-machine]')).toHaveCount(147);
+    await expect(page.locator('#machineList [data-machine]')).toHaveCount(149);
   });
 
   test('a machine renamed, or named the way another app names it, takes its name in the list, in the notebook too', async ({ page }) => {
@@ -151,14 +151,14 @@ test.describe('a notebook from before the list', () => {
     await actionButton(page).click(); // Replace my notebook
     await backTo(page, 'notebook');
     await openMachines(page);
-    expect(await machineNames(page)).toHaveLength(147);
+    expect(await machineNames(page)).toHaveLength(149);
   });
 
   test('the drawing a machine had is left out of the saved notebook', async ({ page }) => {
     await startWith(page, { ...OLD, machines: [{ id: 'm-leg-press', name: 'Leg press', picture: 'leg-press' }] });
     await openApp(page);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fitness-notebook.v1')));
-    expect(saved.machines).toHaveLength(146);
+    expect(saved.machines).toHaveLength(148);
     expect(saved.machines[0]).toEqual({ id: 'm-leg-press', name: 'Leg press' });
     expect(saved.machines.filter((m) => 'picture' in m)).toEqual([]);
   });
