@@ -355,6 +355,7 @@ button {
 }
 
 .sheet.is-open { transform: none; visibility: visible; transition: transform .3s var(--ease); }
+.sheet { overflow-y: auto; overscroll-behavior: contain; } /* never taller than the room above the keyboard: what is below scrolls */
 .sheet-inner { display: flex; flex-direction: column; gap: 10px; max-width: 480px; margin: 0 auto; }
 .sheet-pickers { display: flex; flex-direction: column; gap: 10px; }
 .sheet.is-typing .sheet-pickers { height: 0; overflow: hidden; visibility: hidden; } /* folded, wheels keep their place */
@@ -3268,15 +3269,23 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       });
 
       // Keep the paper underneath still while the sheet is up.
-      this.el.addEventListener('touchmove', (e) => { if (!e.target.closest('.wheel, .sheet-area')) e.preventDefault(); }, { passive: false });
+      // A sheet taller than the room above the keyboard scrolls, so then it may move.
+      this.el.addEventListener('touchmove', (e) => {
+        const scrolls = this.el.scrollHeight > this.el.clientHeight;
+        if (!scrolls && !e.target.closest('.wheel, .sheet-area')) e.preventDefault();
+      }, { passive: false });
       this.backdrop.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
       this.backdrop.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
 
-      // Ride on top of the on-screen keyboard.
+      // Ride on top of the on-screen keyboard, and be no taller than the room above it,
+      // so its top (the field you type or paste in) is never pushed off the screen.
       if (window.visualViewport) {
         const viewport = window.visualViewport;
         const lift = () => {
           this.el.style.bottom = `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`;
+          this.el.style.maxHeight = `${viewport.height}px`;
+          const field = document.activeElement;
+          if (field === this.areaField || field === this.textField) field.scrollIntoView({ block: 'nearest' });
         };
         viewport.addEventListener('resize', lift);
         viewport.addEventListener('scroll', lift);
