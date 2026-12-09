@@ -11,7 +11,8 @@
     "test:e2e": "playwright test",
     "test:mutation": "stryker run && node tests/mutation/survivors.js --check",
     "test:crap": "node --test \"tests/crap/*.test.js\" && node tests/crap/crap.js",
-    "test:all": "npm run lint && npm run types && npm test && npm run test:e2e && npm run test:crap && npm run test:mutation"
+    "test:all": "npm run lint && npm run types && npm test && npm run test:e2e && npm run test:crap && npm run test:mutation",
+    "test:screens": "node tests/screens/run.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
