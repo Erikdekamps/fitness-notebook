@@ -1,14 +1,14 @@
-# Runs every test level on every pull request, cheapest first. All of them must pass.
+# Runs every test level on every pull request. All of them must pass.
+# The four jobs run at the same time, so a pull request waits for the slowest one, not for all of them in a row.
 #
 #   checks             lint > types > unit tests > CRAP check of the logic > mutation tests, one after the other.
-#     |                When one fails, nothing after it runs, and no browser job starts.
-#     +-- browser (chrome)   desktop and phone in Chrome, then the CRAP check of every function
-#     |                      (it needs the coverage of both)
-#     +-- browser (safari)   desktop Safari
-#     +-- browser (iphone)   phone Safari
+#                      When one fails, nothing after it in this job runs.
+#   browser (chrome)   desktop and phone in Chrome, then the CRAP check of every function
+#                      (it needs the coverage of both)
+#   browser (safari)   desktop Safari
+#   browser (iphone)   phone Safari
 #
-# Branch protection requires each of these four checks. A job that is skipped because an earlier
-# one failed does not block a merge by itself, but the job that failed does.
+# Branch protection requires each of these four checks.
 #
 # Not run on main: there the deploy workflow runs the unit tests first
 # and does not publish when they fail.
@@ -68,7 +68,6 @@ jobs:
   # Playwright projects (playwright.config.js) split over three jobs of about the same length,
   # each with only the browser it needs. When one fails, the others stop: the run has failed already.
   browser:
-    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
