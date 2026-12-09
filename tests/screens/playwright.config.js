@@ -19,7 +19,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0, // a screenshot that differs is not a flaky test
-  workers: process.env.CI ? 2 : undefined,
+  workers: process.env.CI ? 4 : undefined, // a GitHub runner has 4 CPUs
   outputDir: '../../reports/screens/results',
   reporter: [['list'], ['json', { outputFile: `../../reports/screens/${process.env.SCREENS_SIDE || 'head'}.json` }]],
   snapshotPathTemplate: `${SCREENS_DIR}base/{arg}{ext}`,

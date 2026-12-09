@@ -25,7 +25,7 @@ export default defineConfig({
   forbidOnly: CI,
   retries: CI ? 1 : 0,
   failOnFlakyTests: CI, // a test that only passes on its second try is a broken test
-  workers: CI ? 2 : undefined,
+  workers: CI ? 4 : undefined, // a GitHub runner has 4 CPUs
   outputDir: 'test-results',
   reporter: CI
     ? [['github'], ['list'], ['html', { open: 'never', outputFolder: 'reports/e2e' }]]
