@@ -160,6 +160,32 @@ test('the panel to paste a copy in has a Paste from clipboard button, so no keyb
   await expect(page.getByRole('button', { name: 'Paste from clipboard' })).toBeVisible();
 });
 
+/** Acts as if an on-screen keyboard leaves only `height` px of the screen. */
+async function showKeyboard(page, height) {
+  await page.evaluate((h) => {
+    const viewport = /** @type {VisualViewport} */ (window.visualViewport);
+    Object.defineProperty(viewport, 'height', { configurable: true, get: () => h });
+    Object.defineProperty(viewport, 'offsetTop', { configurable: true, get: () => 0 });
+    viewport.dispatchEvent(new Event('resize'));
+  }, height);
+}
+
+test('with the keyboard up, the field to paste in stays on the screen, above the keyboard', async ({ page }) => {
+  await openImportText(page);
+  const field = page.getByRole('textbox', { name: 'Text of a backup' });
+  await field.focus();
+  const room = 300; // a small phone with the keyboard up
+  await showKeyboard(page, room);
+  await expect.poll(async () => {
+    const box = await field.boundingBox();
+    return box.y >= 0 && box.y + box.height <= room;
+  }).toBe(true);
+  // The buttons can be scrolled to, inside the panel.
+  await actionButton(page).scrollIntoViewIfNeeded();
+  const button = await actionButton(page).boundingBox();
+  expect(button.y + button.height).toBeLessThanOrEqual(room);
+});
+
 test.describe('the clipboard', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium lets a test give clipboard permission');
 

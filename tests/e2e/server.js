@@ -2,13 +2,15 @@
  * A tiny static file server for the browser tests, so the app runs over http like on GitHub Pages.
  *
  *   node tests/e2e/server.js      # http://127.0.0.1:4173/index.html
+ *   APP_ROOT=some/dir PORT=4183 node tests/e2e/server.js   # another copy of the app, on another port
  */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+// APP_ROOT serves another copy of the app, such as main for the screenshot check (tests/screens/).
+const ROOT = process.env.APP_ROOT ? resolve(process.env.APP_ROOT) + sep : fileURLToPath(new URL('../..', import.meta.url));
 const PORT = Number(process.env.PORT) || 4173;
 const TYPES = {
   '.html': 'text/html; charset=utf-8',

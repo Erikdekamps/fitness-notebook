@@ -1,0 +1,127 @@
+# The screenshot check: how every main screen looks on an iPhone, next to main. See tests/screens/README.md.
+#
+#   1. Screenshots of main and of the pull request, on this runner, and the comparison (npm run test:screens).
+#   2. The pictures go on the branch pr-screenshots; one comment on the pull request shows them.
+#      Not for Dependabot or a fork: GitHub gives those no right to write.
+#   3. Fails when a screen looks different, unless the label "looks changed on purpose" is on.
+name: Screens
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: write       # the pictures, on the branch pr-screenshots
+  pull-requests: write  # the comment
+  issues: write         # the comment (a pull request comment is an issue comment)
+
+concurrency:
+  group: screens-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    # A label that is not ours changes nothing here: skip.
+    if: ${{ !contains(fromJSON('["labeled","unlabeled"]'), github.event.action) || github.event.label.name == 'looks changed on purpose' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'looks changed on purpose') }}
+      CAN_WRITE: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # main too: its screenshots are taken from git
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the browser between runs
+        id: browser-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-webkit
+
+      - name: Install webkit
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps webkit
+
+      - name: Install what webkit needs
+        if: steps.browser-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps webkit
+
+      - name: Screenshots, compared with main
+        id: check
+        continue-on-error: true # the comment comes first; the last step fails the check
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+        run: npm run test:screens
+
+      - name: Put the pictures on the branch pr-screenshots
+        id: publish
+        if: ${{ env.CAN_WRITE == 'true' && hashFiles('reports/screens/summary.json') != '' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          dir="$RUNNER_TEMP/pr-screenshots"
+          if git fetch --depth 1 origin pr-screenshots; then
+            git worktree add --detach "$dir" FETCH_HEAD
+          else
+            git worktree add --orphan -b pr-screenshots "$dir"
+          fi
+          target="$dir/pr-$PR/$HEAD_SHA"
+          mkdir -p "$target"
+          cp -r reports/screens/base reports/screens/head "$target"/ 2>/dev/null || true
+          cd "$dir"
+          git add -A
+          git commit -q -m "Screenshots of pull request #$PR at ${HEAD_SHA::7}" || true
+          for attempt in 1 2 3 4; do
+            git push -q origin HEAD:pr-screenshots && break
+            sleep $((attempt * 3))
+            git fetch -q origin pr-screenshots && git rebase -q FETCH_HEAD
+          done
+          echo "url=https://raw.githubusercontent.com/${{ github.repository }}/$(git rev-parse HEAD)/pr-$PR/$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Comment on the pull request
+        if: ${{ steps.publish.outputs.url != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node tests/screens/comment.js "${{ steps.publish.outputs.url }}" "$([ "$APPROVED" = true ] && echo approved)" > "$RUNNER_TEMP/comment.md"
+          existing=$(gh api "repos/${{ github.repository }}/issues/$PR/comments?per_page=100" \
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- screenshot-check -->")))][0].id // empty')
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$existing" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh api -X POST "repos/${{ github.repository }}/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          fi
+
+      - name: Keep the screenshots and the diffs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens
+          path: |
+            reports/screens/
+            !reports/screens/base-app/
+          retention-days: 14
+
+      - name: Fail when a screen looks different and that is not on purpose
+        if: ${{ steps.check.outcome != 'success' && env.APPROVED != 'true' }}
+        run: |
+          echo "::error::A screen looks different from main. When that is on purpose, add the label 'looks changed on purpose'."
+          exit 1
