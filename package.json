@@ -15,14 +15,14 @@
     "test:screens": "node tests/screens/run.js"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/tap-runner": "10.1.1",
     "@types/node": "26.6.11",
     "acorn": "8.19.0",
-    "eslint": "10.15.0",
+    "eslint": "10.16.0",
     "eslint-plugin-html": "8.2.1",
     "globals": "17.14.0",
     "typescript": "7.0.2"
