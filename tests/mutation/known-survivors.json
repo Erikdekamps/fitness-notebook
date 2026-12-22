@@ -93,5 +93,20 @@
     "block": "decide", "mutator": "EqualityOperator",
     "original": "iso > today", "replacement": "iso >= today",
     "reason": "When the picked date is today, both give today."
+  },
+  {
+    "block": "cardio", "mutator": "MethodExpression",
+    "original": "name.toLowerCase()", "replacement": "name.toUpperCase()",
+    "reason": "Only used to make ids the same for any capitals; either case does that."
+  },
+  {
+    "block": "cardio", "mutator": "ArrayDeclaration",
+    "original": "[]", "replacement": "[\"Stryker was here\"]",
+    "reason": "Stands in for no match: only places 1 and 2 are read, and they stay empty."
+  },
+  {
+    "block": "cardio", "mutator": "ConditionalExpression",
+    "original": "line.type === 'text'", "replacement": "true",
+    "reason": "Other lines have no text, and no text reads as no cardio."
   }
 ]

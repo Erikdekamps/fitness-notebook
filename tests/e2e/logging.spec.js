@@ -50,6 +50,45 @@ test('write a line of your own', async ({ page }) => {
   expect(await lastDay(page)).toEqual(['Bike 15 min']);
 });
 
+test('cardio: a new day starts on the next class of your series; Log writes it', async ({ page }) => {
+  await startDate(page);
+  await page.getByRole('button', { name: 'tap to add a line' }).click();
+  await expectWheel(page, 'Machine', 'Biking Basics New Zealand');
+  await expectWheel(page, 'Class number', '16');
+  await expect(page.locator('#rowNext')).toContainText('Biking Basics New Zealand #16'); // in pencil until it is logged
+  await expect(page.getByRole('spinbutton', { name: 'Reps' })).toBeHidden();
+  await expect(actionButton(page)).toHaveText('Log');
+  await actionButton(page).click();
+  expect(await lastDay(page)).toEqual(['Biking Basics New Zealand #16']);
+  await expect(page.locator('#timerBtn')).toBeHidden(); // no rest after cardio
+
+  // Then the machines.
+  await page.getByRole('button', { name: 'tap to add a line' }).click();
+  await expect(page.getByRole('spinbutton', { name: 'Weight in kg' })).toBeVisible();
+  await expect(actionButton(page)).toHaveText('Log set 1');
+});
+
+test('cardio: pick it and its minutes; a machine after it has kg and reps again', async ({ page }) => {
+  await startDate(page);
+  await page.getByRole('button', { name: 'tap to add a line' }).click();
+  await pick(page, 'Machine', 'Treadmill');
+  await expectWheel(page, 'Minutes', '15');
+  await pick(page, 'Machine', 'Leg press');
+  await expectWheel(page, 'Weight in kg', '80');
+  await expectWheel(page, 'Reps', '12');
+  await pick(page, 'Machine', 'Treadmill');
+  await pick(page, 'Minutes', '19'); // every minute is there, not steps of 2.5 like kg
+  await actionButton(page).click();
+  expect(await lastDay(page)).toEqual(['Treadmill 19 min']);
+});
+
+test('cardio: not on the wheel when a set is changed', RULES, async ({ page }) => {
+  await row(page, 'Leg press').click();
+  const items = await page.getByRole('spinbutton', { name: 'Machine', exact: true }).locator('.wheel-item').allTextContents();
+  expect(items).toContain('Leg press');
+  expect(items).not.toContain('Treadmill');
+});
+
 test('Enter in the text field logs the line, like the button', async ({ page }) => {
   await startDate(page);
   await page.getByRole('button', { name: 'tap to add a line' }).click();
