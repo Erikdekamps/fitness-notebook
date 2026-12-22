@@ -23,7 +23,7 @@ const linksOnGroupPage = (page) =>
 test('the tab lists the twelve muscle groups under the plans, each with how many machines it is the main group of', async ({ page }) => {
   await openApp(page);
   await openMachines(page);
-  await expect(page.locator('#machines h2')).toHaveText(['plans', 'muscle groups']);
+  await expect(page.locator('#machines h2')).toHaveText(['plans', 'muscle groups', 'your own machines']);
   await expect(groupRows(page)).toHaveText(['chest14 machines', 'back26 machines', 'shoulders18 machines', 'biceps12 machines', 'triceps12 machines', 'forearms3 machines', 'abs11 machines', 'glutes15 machines', 'quads20 machines', 'hamstrings11 machines', 'inner thighs2 machines', 'calves4 machines']);
 });
 

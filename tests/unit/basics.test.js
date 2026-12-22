@@ -23,7 +23,7 @@ test('util: names', () => {
 
 test('util: ids, lookups, rows, escaping', () => {
   assert.notEqual(newId('l'), newId('l'));
-  assert.ok(newId('m').startsWith('m'));
+  assert.ok(newId('new-').startsWith('new-')); // not 'm': the time in an id starts with an m too, until February 2027
   assert.equal(indexOr([5, 6, 7], 6), 1);
   assert.equal(indexOr([5, 6, 7], 9, 2), 2);
   assert.deepEqual(inRows([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);

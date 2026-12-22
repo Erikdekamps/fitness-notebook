@@ -691,13 +691,14 @@ for (const [name, change] of Object.entries(CHANGES)) {
 
 /* ---- Machines of your own ---- */
 
-test('addMachine: a new machine with a clean name, saved, and still there after a start', () => {
+test('addMachine: a new machine with a clean name, saved, and still there after a start', (t) => {
+  t.mock.method(Date, 'now', () => 0); // the time in an id starts with an m too, until February 2027
   let saves = 0;
   const notebook = new Notebook({ version: 1, machines: [{ id: 'm-leg-press', name: 'Leg press' }], plans: [], lines: [] }, { onSave: () => { saves++; } });
   const added = notebook.addMachine('  Horizontal   leg press ');
   assert.equal(saves, 1);
   assert.equal(added.name, 'Horizontal leg press');
-  assert.match(added.id, /^m/);
+  assert.match(added.id, /^m0/);
   assert.equal(notebook.machine(added.id), added);
   assert.deepEqual(Notebook.start(notebook.data).machines.find((m) => m.id === added.id), added);
 });

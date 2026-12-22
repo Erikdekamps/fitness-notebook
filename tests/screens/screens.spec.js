@@ -6,7 +6,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { test, expect, TODAY } from '../e2e/fixtures.js';
-import { bringBack, openApp, openMachines, openSettings, openTab, sheet, stillness } from '../e2e/app.js';
+import { actionButton, bringBack, expectWheel, openApp, openMachines, openSettings, openTab, sheet, startDate, stillness } from '../e2e/app.js';
 import { SCREENS_DIR } from './playwright.config.js';
 
 const SIDE = process.env.SCREENS_SIDE || 'head';
@@ -48,6 +48,14 @@ test('add-a-line', async ({ page }) => {
   await looks(page, 'add-a-line');
 });
 
+test('add-cardio', async ({ page }) => {
+  await openApp(page);
+  await startDate(page);
+  await page.getByRole('button', { name: 'tap to add a line' }).click();
+  await expectWheel(page, 'Class number', '16');
+  await looks(page, 'add-cardio');
+});
+
 test('start-a-new-date', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Start a new date' }).click();
@@ -60,6 +68,8 @@ test('rest-timer', async ({ page }) => {
   const now = TODAY.getTime() + 60_000;
   await page.addInitScript(({ key, endsAt }) => localStorage.setItem(key, JSON.stringify(endsAt)), { key: TIMER_KEY, endsAt: now + 77_000 });
   await openApp(page);
+  // The app hides this button a frame after it scrolls down. A clock that stands still before that leaves it there.
+  await expect(page.locator('#todayBtn')).not.toHaveClass(/is-visible/);
   await page.clock.pauseAt(now);
   await expect(page.locator('#timerTime')).toHaveText('1:17');
   await looks(page, 'rest-timer');
@@ -69,6 +79,17 @@ test('plans-and-machines', async ({ page }) => {
   await openApp(page);
   await openMachines(page);
   await looks(page, 'plans-and-machines');
+});
+
+test('own-machines', async ({ page }) => {
+  await openApp(page);
+  await openMachines(page);
+  await page.getByRole('button', { name: 'tap here to add a machine' }).click();
+  await page.getByRole('textbox', { name: 'Name of the machine' }).fill('Horizontal leg press');
+  await actionButton(page).click();
+  await expect(page.locator('#ownList .row')).toHaveCount(2);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await looks(page, 'own-machines');
 });
 
 test('muscle-group', async ({ page }) => {
