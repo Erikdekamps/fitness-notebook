@@ -688,3 +688,45 @@ for (const [name, change] of Object.entries(CHANGES)) {
     }
   });
 }
+
+/* ---- Machines of your own ---- */
+
+test('addMachine: a new machine with a clean name, saved, and still there after a start', () => {
+  let saves = 0;
+  const notebook = new Notebook({ version: 1, machines: [{ id: 'm-leg-press', name: 'Leg press' }], plans: [], lines: [] }, { onSave: () => { saves++; } });
+  const added = notebook.addMachine('  Horizontal   leg press ');
+  assert.equal(saves, 1);
+  assert.equal(added.name, 'Horizontal leg press');
+  assert.match(added.id, /^m/);
+  assert.equal(notebook.machine(added.id), added);
+  assert.deepEqual(Notebook.start(notebook.data).machines.find((m) => m.id === added.id), added);
+});
+
+test('ownMachines: the machines that are not in the list, A to Z', () => {
+  const notebook = new Notebook(Notebook.exampleData());
+  notebook.addMachine('Ab coaster');
+  assert.deepEqual(notebook.ownMachines().map((m) => m.name), ['Ab coaster', 'Dumbbells']);
+});
+
+test('machineNameTaken: whatever the case and spaces, also by another name of the list', () => {
+  const notebook = new Notebook({ version: 1, machines: [{ id: 'm-x', name: 'Ab coaster' }], plans: [], lines: [] });
+  assert.equal(notebook.machineNameTaken('ab  COASTER'), 'Ab coaster');
+  assert.equal(notebook.machineNameTaken('Pull up'), 'Pull-up');
+  assert.equal(notebook.machineNameTaken('Horizontal leg press'), null);
+});
+
+test('removeMachine: gone but its lines stay; the undo brings it back; an unknown one changes nothing', () => {
+  let saves = 0;
+  const line = { id: 'l', type: 'machine', machineId: 'm-x', name: 'Ab coaster', weight: 20, sets: 3, reps: 12 };
+  const machines = [{ id: 'm-a', name: 'A' }, { id: 'm-x', name: 'Ab coaster' }, { id: 'm-z', name: 'Z' }];
+  const notebook = new Notebook({ version: 1, machines, plans: [], lines: [line] }, { onSave: () => { saves++; } });
+  assert.equal(notebook.removeMachine('nope'), null);
+  assert.equal(saves, 0);
+  const undo = notebook.removeMachine('m-x');
+  assert.equal(saves, 1);
+  assert.deepEqual(notebook.machines.map((m) => m.id), ['m-a', 'm-z']);
+  assert.deepEqual(notebook.lines, [line]);
+  undo();
+  assert.equal(saves, 2);
+  assert.deepEqual(notebook.machinesAZ().map((m) => m.id), ['m-a', 'm-x', 'm-z']);
+});

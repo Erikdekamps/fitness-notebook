@@ -1,6 +1,6 @@
 /** The tab with plans and machines: the plans in your own order and their names, and the list of machines. */
 import { test, expect, RULES } from './fixtures.js';
-import { HOLD_MS, actionButton, addLine, backTo, holdAndDrag, machineNames, openApp, openMachines, startDate } from './app.js';
+import { HOLD_MS, actionButton, addLine, backTo, holdAndDrag, lastDay, machineNames, openApp, openMachines, startDate } from './app.js';
 
 test.beforeEach(async ({ page }) => {
   await openApp(page);
@@ -17,14 +17,44 @@ test('a line written in the panel is no machine', async ({ page }) => {
 
 test('the tab has the plans and the muscle groups; no list of every machine', async ({ page }) => {
   await expect(page.locator('#machinesTitle')).toHaveText('Plans & machines');
-  await expect(page.locator('#machines h2')).toHaveText(['plans', 'muscle groups']);
+  await expect(page.locator('#machines h2')).toHaveText(['plans', 'muscle groups', 'your own machines']);
   await expect(page.locator('#machines [data-machine]')).toHaveCount(0);
 });
 
-test('machines are not added, renamed or removed', async ({ page }) => {
-  await expect(page.getByRole('button', { name: 'tap here to add a machine' })).toHaveCount(0);
+test('add a machine of your own, log it, then remove it: its line stays; Undo brings it back', async ({ page }) => {
+  await page.getByRole('button', { name: 'tap here to add a machine' }).click();
+  await page.getByRole('textbox', { name: 'Name of the machine' }).fill('Horizontal leg press');
+  await actionButton(page).click();
+  const own = page.locator('#ownList .row').filter({ hasText: 'Horizontal leg press' });
+  await expect(own).toHaveCount(1);
+
+  await backTo(page, 'notebook');
+  await addLine(page, { machine: 'Horizontal leg press', kg: '40', reps: '12' });
+  expect((await lastDay(page)).at(-1)).toBe('Horizontal leg press');
+
+  await openMachines(page);
+  await own.focus();
+  await page.keyboard.press('Delete');
+  await expect(own).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(own).toHaveCount(1);
+  await own.click();
+  await expect(page.locator('#machineStatsTitle')).toHaveText('Horizontal leg press');
+  await expect(page.locator('#machineStatsBody .chart')).toBeVisible();
+});
+
+test('a machine that is there already is not added again', RULES, async ({ page }) => {
+  const before = await machineNames(page);
+  await page.getByRole('button', { name: 'tap here to add a machine' }).click();
+  await page.getByRole('textbox', { name: 'Name of the machine' }).fill('leg  PRESS');
+  await actionButton(page).click();
+  await expect(page.getByText('Leg press is there already')).toBeVisible();
+  expect(await machineNames(page)).toEqual(before);
+});
+
+test('the machines of the list are not removed', async ({ page }) => {
   await expect(page.locator('#groupList .row-delete')).toHaveCount(0);
-  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.locator('#ownList .row')).toHaveText([/Dumbbells/]);
 });
 
 test('rename a plan by tapping its name', async ({ page }) => {
@@ -50,11 +80,14 @@ test('a plan name that is taken is refused', RULES, async ({ page }) => {
   await expect(page.getByText('There is a plan with that name already')).toBeVisible();
 });
 
-test('the machine wheel lists the machines A to Z', RULES, async ({ page }) => {
+test('the machine wheel lists cardio, then the machines, each A to Z', RULES, async ({ page }) => {
   await backTo(page, 'notebook');
   await page.getByRole('button', { name: 'tap to add a line' }).click();
   const items = await page.getByRole('spinbutton', { name: 'Machine', exact: true }).locator('.wheel-item').allTextContents();
-  expect(items).toEqual([...items].sort((a, b) => a.localeCompare(b)));
+  const cardio = ['Bike', 'Biking Basics New Zealand', 'Cross trainer', 'Rowing machine', 'Stair climber', 'Treadmill'];
+  expect(items.slice(0, cardio.length)).toEqual(cardio);
+  const machines = items.slice(cardio.length);
+  expect(machines).toEqual([...machines].sort((a, b) => a.localeCompare(b)));
 });
 
 /* ---- Plans in your own order ---- */

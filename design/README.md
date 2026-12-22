@@ -30,7 +30,7 @@ At the top right of every main screen are four tabs: the notebook, plans and mac
 | Plans | [20-plan-empty.png](20-plan-empty.png) | The new plan, still empty |
 | Plans | [21-plan-add-machine.png](21-plan-add-machine.png) | Pick a machine. The panel comes back for the next machine |
 | Plans | [22-plan.png](22-plan.png) | One plan: machine names in order. Hold one, then drag it, to move it; drag left to take it out. Tap one to open its page, or the name at the top to change it |
-| Plans | [23-plans-and-machines.png](23-plans-and-machines.png) | The plans and machines tab: two plans, then the twelve muscle groups. Tap a plan to open it, drag it left to remove it; tap a group for its page and its machines. Machines are not added, renamed or removed |
+| Plans | [23-plans-and-machines.png](23-plans-and-machines.png) | The plans and machines tab: two plans, then the twelve muscle groups. Tap a plan to open it, drag it left to remove it; tap a group for its page and its machines. Under the groups, not in this picture: your own machines |
 | A day from a plan | [24-new-date-plan.png](24-new-date-plan.png) | New date: the plan wheel on the right starts on "No plan". Pick a plan: its name shows after the date in brackets, its machines under it, in pencil |
 | A day from a plan | [25-plan-day-ready.png](25-plan-day-ready.png) | "Start Leg day": the panel opens on the first machine, with last time's kg and reps |
 | A day from a plan | [26-plan-log-next-set.png](26-plan-log-next-set.png) | After each set the panel comes back: "Log set 4", or on to the next machine |
@@ -43,6 +43,8 @@ At the top right of every main screen are four tabs: the notebook, plans and mac
 | Machines | [33-machine-page.png](33-machine-page.png) | One machine: its main group and second groups (tap one for its page); what it works mostly, what else, and with what; then your weights on it, here nothing yet |
 | Muscle groups | [34-muscle-group.png](34-muscle-group.png) | One muscle group, here the back: the machines it is the main group of, under the muscle each works mostly |
 | Muscle groups | [35-muscle-group-second.png](35-muscle-group-second.png) | Further down: the machines it is a second group of, each with its own main group |
+| Cardio | [36-cardio.png](36-cardio.png) | Cardio on the machine wheel: here a class, with its next number. The first line of a new day starts here |
+| Machines | [37-own-machines.png](37-own-machines.png) | The bottom of the plans and machines tab: your own machines, and "tap here to add a machine" |
 
 ## Look
 

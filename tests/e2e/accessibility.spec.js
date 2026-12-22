@@ -38,6 +38,13 @@ test('the panel to add a line', async ({ page }) => {
   await expectAccessible(page);
 });
 
+test('the panel to add a line, on cardio', async ({ page }) => {
+  await startDate(page);
+  await page.getByRole('button', { name: 'tap to add a line' }).click();
+  await pick(page, 'Machine', 'Treadmill');
+  await expectAccessible(page);
+});
+
 test('the panel to change a line', async ({ page }) => {
   await row(page, 'Seated row').click();
   await pick(page, 'Reps', '10');
@@ -107,6 +114,7 @@ test('a line ready to be removed, and the message with Undo', async ({ page }) =
 test('the rest timer', async ({ page }) => {
   await startDate(page);
   await page.getByRole('button', { name: 'tap to add a line' }).click();
+  await pick(page, 'Machine', 'Leg press'); // a new day starts on cardio, which has no rest
   await page.locator('#sheetAction').click();
   await expect(page.locator('#timerBtn')).toBeVisible();
   await expectAccessible(page);

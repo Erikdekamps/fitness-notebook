@@ -704,6 +704,10 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     <div class="blank" aria-hidden="true"></div>
     <h2 class="section-title">muscle groups</h2>
     <div id="groupList"></div>
+    <div class="blank" aria-hidden="true"></div>
+    <h2 class="section-title">your own machines</h2>
+    <div id="ownList" class="bleed" role="list" aria-label="Your own machines"></div>
+    <div id="addMachineRow" class="bleed add-row add-row--pencil"><button class="pencil-btn" type="button">tap here to add a machine</button></div>
     <div class="filler" aria-hidden="true"></div>
   </div>
 </section>
@@ -800,7 +804,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 
 <!--
   The script is split into blocks, one subject each, in four groups:
-    1. Logic    MachineList, Calendar, Progress, ChartMath, Backup, Store, LineMarkup and the Notebook class
+    1. Logic    MachineList, Calendar, Progress, Cardio, ChartMath, Backup, Store, LineMarkup and the Notebook class
     2. Parts    Toast, LineInput, Wheel, Sheet, SwipeRows
     3. Panels   LineEditor, DateEditor
     4. Screens  NotebookScreen, SettingsScreen, PlanScreen, MachinesScreen, GroupScreen, MonthScreen, MachineScreen, and the App
@@ -905,8 +909,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 
 <script data-module="machineList" data-testable>
 /**
- * The machines: a fixed list. A new notebook starts with every machine in it, and Dumbbells. Machines are not
- * added, renamed or removed. A notebook from before the list gets the machines it lacks when it is opened, and
+ * The machines: a fixed list. A new notebook starts with every machine in it, and Dumbbells. You can add machines
+ * of your own next to it, and remove those again; the machines of the list stay. A notebook from before the list gets the machines it lacks when it is opened, and
  * its own machines take their name in the list: "Squat (barbell)" becomes "Squat" (complete).
  *
  * What each machine works comes from Workout Guide by Bryl Lim, under CC BY-SA 4.0, in plainer words: see README.md.
@@ -1447,6 +1451,76 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 })(globalThis.FN = globalThis.FN || {});
 </script>
 
+<script data-module="cardio" data-testable>
+/**
+ * Cardio: what it is, and how it is written.
+ *
+ * Cardio is a name with one number: minutes ("Treadmill 15 min") or the number of a class in a series
+ * ("French Polynesia #3"). It is saved as a text line, so what was typed by hand counts too.
+ * On the wheel it is a choice { id, name, unit: 'min' | '#', value }; `value` is where its number starts.
+ */
+(function (FN) {
+  'use strict';
+  const { range } = FN.util;
+  const { Progress } = FN.progress;
+
+  const ALWAYS = ['Bike', 'Cross trainer', 'Rowing machine', 'Stair climber', 'Treadmill']; // on the wheel from the start
+  const FIRST_TIME_MIN = 15;
+  const MAX = { min: 120, '#': 99 }; // the end of the wheel, unless you wrote more
+  const LOOK_BACK = 30;              // a class not in your last 30 times of cardio leaves the wheel
+  const CLASS = /(.*[^\s#])\s*#(\d{1,3})(?!\d)/;
+  const TIMED = /(.*\S)\s+(\d{1,3})\s*min(?:s|utes)?$/i;
+
+  const choice = (name, unit, value) => ({ id: `cardio-${unit}-${name.toLowerCase()}`, name, unit, value });
+
+  const Cardio = {
+    /** The cardio a text says, or null when it is a note. What comes after the number of a class is left out. */
+    read(text) {
+      const [, name, number] = CLASS.exec(text) || [];
+      if (name) return choice(name, '#', Number(number));
+      const [, timed, minutes] = TIMED.exec(text) || [];
+      return timed ? choice(timed, 'min', Number(minutes)) : null;
+    },
+
+    /** How it is written in the notebook. */
+    write({ name, unit }, value) {
+      return unit === '#' ? `${name} #${value}` : `${name} ${value} min`;
+    },
+
+    /** Every time you did cardio, in date order. */
+    history(lines) {
+      return Progress.linesInDateOrder(lines)
+        .map((line) => (line.type === 'text' ? Cardio.read(line.text) : null))
+        .filter((done) => done !== null);
+    },
+
+    /** The cardio on the wheel, A to Z. Minutes start on those of last time, a class on the next number. */
+    choices(lines) {
+      const byId = new Map(ALWAYS.map((name) => choice(name, 'min', FIRST_TIME_MIN)).map((c) => [c.id, c]));
+      for (const done of Cardio.history(lines).slice(-LOOK_BACK)) {
+        byId.set(done.id, done.unit === '#' ? { ...done, value: done.value + 1 } : done);
+      }
+      return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+    },
+
+    /** The numbers on the wheel for a choice. */
+    values({ unit, value }) {
+      return range(1, Math.max(MAX[unit], value));
+    },
+
+    /** While nothing is done yet today: the wheel place of the cardio you did last. Else -1. */
+    startIndex(choices, lines) {
+      const today = Progress.dayOf(lines, lines.length - 1);
+      const last = Cardio.history(lines).pop();
+      if (!last || today.some((line) => line.type === 'text' || line.type === 'machine')) return -1;
+      return choices.findIndex((c) => c.id === last.id);
+    },
+  };
+
+  FN.cardio = { Cardio };
+})(globalThis.FN = globalThis.FN || {});
+</script>
+
 <script data-module="chartMath" data-testable>
 /** The geometry of what the statistics draw: a chart on the ruled lines, and tally marks. Pure functions. */
 (function (FN) {
@@ -1851,7 +1925,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
  *
  * Data shape
  *   { version: 1, machines: [{ id, name }], plans: [{ id, name, machineIds }], lines: [ ...see progress... ] }
- *   Machines are not added, renamed or removed: a new notebook starts with the list of machines (see the machineList block).
+ *   A new notebook starts with the list of machines (see the machineList block). Only machines of your own are added and removed.
  *   `example: true` marks the demo lines a new notebook starts with.
  *   A plan is a named list of machines, in the order you do them. It holds no kg or reps:
  *   those come from the last time you did the machine.
@@ -1897,6 +1971,17 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     /** The machines in alphabetical order, the way every list and wheel shows them. */
     machinesAZ() {
       return Notebook.sortMachines(this.machines);
+    }
+
+    /** The machines that are not in the list of machines: your own, and Dumbbells. A to Z. */
+    ownMachines() {
+      return this.machinesAZ().filter((m) => !MachineList.listNameOf(m));
+    }
+
+    /** The name of the machine that goes by this name already, also by its other name ("Pull up" is Pull-up); else null. */
+    machineNameTaken(name) {
+      const there = this.machines.find((m) => sameName(m.name, name));
+      return there ? there.name : MachineList.nameFor(name);
     }
 
     hasExamples() {
@@ -2024,6 +2109,27 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       this.save();
       return () => {
         this.lines.splice(Math.min(index, this.lines.length), 0, ...day);
+        this.save();
+      };
+    }
+
+    /* ---- Machines of your own ---- */
+
+    addMachine(name) {
+      const machine = { id: newId('m'), name: cleanName(name) };
+      this.machines.push(machine);
+      this.save();
+      return machine;
+    }
+
+    /** Removes a machine; its lines and its place in plans stay. Returns the undo, or null when there is no such machine. */
+    removeMachine(id) {
+      const index = this.machines.findIndex((m) => m.id === id);
+      if (index === -1) return null;
+      const [machine] = this.machines.splice(index, 1);
+      this.save();
+      return () => {
+        this.machines.push(machine);
         this.save();
       };
     }
@@ -2877,16 +2983,24 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       return /** @type {HTMLElement} */ (this.el.children[i + 1]); // children[0] is the top padding
     }
 
-    /** Shrinks the text until the longest name fits, so names are never cut off. */
+    /** What a screen reader calls the wheel. */
+    setLabel(label) {
+      this.el.setAttribute('aria-label', label);
+    }
+
+    /** Shows or hides the wheel. It keeps its place. */
+    setShown(shown) {
+      this.el.style.visibility = shown ? '' : 'hidden';
+    }
+
+    /** Shrinks the names that are too long until they fit. The others keep their size. */
     fitText() {
       const el = this.el;
-      el.style.fontSize = '';
       el.classList.add('is-measuring'); // measure at the bold weight of the picked row
-      const nodes = Array.from(el.querySelectorAll('.wheel-item'));
-      let size = parseFloat(getComputedStyle(el).fontSize);
-      while (size > 12 && nodes.some((node) => node.scrollWidth > node.clientWidth)) {
-        size -= 1;
-        el.style.fontSize = `${size}px`;
+      const nodes = /** @type {HTMLElement[]} */ (Array.from(el.querySelectorAll('.wheel-item')));
+      const normal = parseFloat(getComputedStyle(el).fontSize);
+      for (const node of nodes.filter((n) => n.scrollWidth > n.clientWidth)) {
+        for (let size = normal - 1; size >= 12 && node.scrollWidth > node.clientWidth; size--) node.style.fontSize = `${size}px`;
       }
       el.classList.remove('is-measuring');
     }
@@ -3167,7 +3281,12 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
         el.style.gridTemplateColumns = cfg.columns;
         el.style.justifyContent = cfg.center ? 'center' : '';
       }
-      this.labels.innerHTML = cfg.labels.map((l) => `<span${l.left ? ' class="is-left"' : ''}>${escapeHtml(l.text)}</span>`).join('');
+      this.setLabels(cfg.labels);
+    }
+
+    /** The words above the wheels: [{ text, left }]. */
+    setLabels(labels) {
+      this.labels.innerHTML = labels.map((l) => `<span${l.left ? ' class="is-left"' : ''}>${escapeHtml(l.text)}</span>`).join('');
     }
 
     /** Closes the sheet. Returns the config it had, or null when it was closed already. */
@@ -3732,6 +3851,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 <script data-module="lineEditor">
 /**
  * The add-or-change-a-line panel: machine wheels, or your own text.
+ * For a new line the machine wheel starts with cardio, above the machines. On cardio the kg wheel
+ * turns into minutes, or the number of the class, and the reps wheel goes away.
  * While you pick, the line shows on the paper in pencil; Log or Save writes it in pen.
  *
  * In a day that was started from a plan the panel keeps going after every set ("logging"):
@@ -3743,10 +3864,13 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   const { REPS, FIRST_TIME_VALUES, PREVIEW_ID } = FN.config;
   const { round2, formatKg, indexOr } = FN.util;
   const { Progress } = FN.progress;
+  const { Cardio } = FN.cardio;
   const { LineMarkup } = FN.lineMarkup;
   const { Decide } = FN.decide;
 
   const REPS_FALLBACK = REPS.indexOf(FIRST_TIME_VALUES.reps);
+  /** What is picked → the heads of the first two wheels, and what a screen reader calls the second. */
+  const UNITS = { kg: ['Machine', 'kg', 'Weight in kg'], min: ['Cardio', 'min', 'Minutes'], '#': ['Cardio', 'class #', 'Class number'] };
 
   class LineEditor {
     /** page: the notebook screen. It draws the pencil preview and hears when the panel closes. */
@@ -3793,14 +3917,14 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       const machineIndex = this.startMachineIndex();
       const start = this.startValues(hasWheels, machineIndex);
       this.settledIndex = machineIndex;
-      this.kgList = Progress.kgOptions(start.weight, this.kgStep());
+      this.amounts = this.amountsFor(this.machines[machineIndex], start.weight);
 
       this.wheels = this.sheet.open({
         title: this.title(),
         ...this.nextButton(),
         text: this.textSpec(hasWheels),
         columns: 'minmax(0, 1fr) 64px 48px',
-        labels: [{ text: 'Machine', left: true }, { text: 'kg' }, { text: 'reps' }],
+        labels: [],
         wheels: hasWheels ? this.wheelSpecs(machineIndex, start) : [],
         actionLabel: this.fixing ? 'Save' : 'Log',
         onChange: () => this.preview(),
@@ -3811,8 +3935,25 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
           this.page.done();
         },
       });
+      this.showUnits();
       this.preview();
       this.page.makeRoom(editing, this.logging ? 'log' : 'line');
+    }
+
+    /** The values on the middle wheel: kg for a machine; minutes, or class numbers, for cardio. */
+    amountsFor(picked, weight) {
+      return picked && picked.unit ? Cardio.values(picked) : Progress.kgOptions(weight, this.kgStep());
+    }
+
+    /** Names the wheels after what is picked: a machine has kg and reps, cardio one number. */
+    showUnits() {
+      if (!this.wheels.length) return;
+      const [, amount, reps] = this.wheels;
+      const { unit } = this.machines[this.settledIndex];
+      const [kind, head, label] = UNITS[unit || 'kg'];
+      this.sheet.setLabels([{ text: kind, left: true }, { text: head }, { text: unit ? '' : 'reps' }]);
+      amount.setLabel(label);
+      reps.setShown(!unit);
     }
 
     /** What a screen reader calls the panel. */
@@ -3855,32 +3996,44 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     wheelSpecs(machineIndex, start) {
       return [
         { label: 'Machine', align: 'left', items: this.machines.map((m) => m.name), index: machineIndex },
-        { label: 'Weight in kg', items: this.kgList.map(formatKg), index: indexOr(this.kgList, round2(start.weight)) },
+        { label: 'Weight in kg', items: this.amounts.map(formatKg), index: indexOr(this.amounts, round2(start.weight)) },
         { label: 'Reps', items: REPS.map(String), index: indexOr(REPS, start.reps, REPS_FALLBACK) },
       ];
     }
 
-    /** The machines on the wheel, A to Z. A machine removed in settings stays pickable for its own old line. */
+    /** What is on the wheel: cardio (for a new line), then the machines, each A to Z. A machine removed in settings stays pickable for its own old line. */
     pickableMachines() {
+      const machines = this.machinesToPick();
+      const withCardio = !this.editing && machines.length > 0; // a notebook without machines has no wheels
+      return withCardio ? [...Cardio.choices(this.notebook.lines), ...machines] : machines;
+    }
+
+    machinesToPick() {
       return Decide.pickableMachines(this.notebook.machinesAZ(), this.editingMachine || this.planLine);
     }
 
     /**
-     * Where the machine wheel starts: the line's own machine; else the machine of the bottom line,
-     * so the next set is one tap; else the first one not done today.
+     * Where the machine wheel starts: the line's own machine; while nothing is done yet today, the cardio
+     * you did last; else the machine of the bottom line, so the next set is one tap; else the first one not done today.
      */
     startMachineIndex() {
-      return this.machines.length ? Decide.startMachineIndex(this.machines, this.notebook.lines, this.editingMachine || this.planLine) : 0;
+      const { lines } = this.notebook;
+      const cardio = this.machines.filter((m) => m.unit);
+      const first = this.editing ? -1 : Cardio.startIndex(cardio, lines);
+      if (first !== -1) return first;
+      const machines = this.machines.slice(cardio.length);
+      return machines.length ? cardio.length + Decide.startMachineIndex(machines, lines, this.editingMachine || this.planLine) : 0;
     }
 
-    /** What you did last time on a machine, or the first-time values. */
+    /** What you did last time on a machine, or the first-time values. For cardio, `weight` is its number. */
     lastTime(machine) {
+      if (machine.unit) return { ...FIRST_TIME_VALUES, weight: machine.value };
       return this.latest.get(machine.id) || FIRST_TIME_VALUES;
     }
 
     wheelValues() {
-      const [, kg, reps] = this.wheels;
-      return { weight: this.kgList[kg.index], reps: REPS[reps.index] };
+      const [, amount, reps] = this.wheels;
+      return { weight: this.amounts[amount.index], reps: REPS[reps.index] };
     }
 
     /**
@@ -3894,13 +4047,14 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       return this.machines.length ? this.machineFields() : null;
     }
 
-    /** The machine line the wheels show. */
+    /** The line the wheels show: a machine line, or cardio, which is a text line. */
     machineFields() {
       const index = this.wheels[0].index;
       const machine = this.machines[index];
       // While the machine wheel is still moving, show the numbers it will fill in.
       const moving = !this.fixingMachine && index !== this.settledIndex;
       const { weight, reps } = moving ? this.lastTime(machine) : this.wheelValues();
+      if (machine.unit) return { type: 'text', text: Cardio.write(machine, weight) };
       const sets = this.fixingMachine ? this.fixingMachine.sets : 1;
       return { type: 'machine', machineId: machine.id, name: this.nameFor(machine), weight, reps, sets };
     }
@@ -3985,9 +4139,10 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       if (index === this.settledIndex) return;
       this.settledIndex = index;
       const values = this.fixingMachine ? this.wheelValues() : this.lastTime(this.machines[index]);
-      const [, kg, reps] = this.wheels;
-      this.kgList = Progress.kgOptions(values.weight, this.kgStep());
-      kg.setItems(this.kgList.map(formatKg), indexOr(this.kgList, round2(values.weight)));
+      const [, amount, reps] = this.wheels;
+      this.amounts = this.amountsFor(this.machines[index], values.weight);
+      amount.setItems(this.amounts.map(formatKg), indexOr(this.amounts, round2(values.weight)));
+      this.showUnits();
       reps.setIndex(indexOr(REPS, values.reps, REPS_FALLBACK), false);
       this.preview();
     }
@@ -4906,7 +5061,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 /**
  * The tab with plans and machines. First the plans, in your own order: tap one to open it, hold one then drag it
  * to move it, drag it left to remove it. Then the muscle groups: tap one for its page and its machines.
- * Machines are not added, renamed or removed.
+ * Last the machines of your own, in no muscle group: tap one for its page, drag it left to remove it, or add one.
  */
 (function (FN) {
   'use strict';
@@ -4928,6 +5083,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       this.root = byId('machines');
       this.planList = byId('planList');
       this.groupList = byId('groupList');
+      this.ownList = byId('ownList');
       this.listen();
     }
 
@@ -4935,26 +5091,73 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       this.renderPlans();
       const machines = this.notebook.machinesAZ();
       this.groupList.innerHTML = MachineList.GROUPS.map((group) => groupRowHtml(group, MachineList.mainIn(machines, group).length)).join('');
+      this.renderOwn();
+    }
+
+    /** Asks for one name. `add(name)` runs with what was typed, when that is something. */
+    askName({ title, placeholder, label, actionLabel, add }) {
+      this.sheet.open({
+        title,
+        text: { value: '', placeholder, label },
+        columns: 'none',
+        labels: [],
+        wheels: [],
+        actionLabel,
+        onAction: () => {
+          const name = this.sheet.textField.value.trim();
+          if (name) add(name);
+        },
+      });
+    }
+
+    /* ---- Your own machines ---- */
+
+    renderOwn() {
+      this.ownList.innerHTML = this.notebook.ownMachines().map((machine) => swipeRowHtml(machine, '')).join('');
+    }
+
+    addMachine() {
+      this.askName({
+        title: 'New machine',
+        placeholder: 'name of the machine',
+        label: 'Name of the machine',
+        actionLabel: 'Add machine',
+        add: (name) => {
+          const taken = this.notebook.machineNameTaken(name);
+          if (taken) {
+            this.toast.show(`${taken} is there already`);
+            return;
+          }
+          this.notebook.addMachine(name);
+          this.renderOwn();
+        },
+      });
+    }
+
+    removeMachine(id) {
+      const undo = this.notebook.removeMachine(id);
+      if (!undo) return;
+      this.renderOwn();
+      this.toast.show('Machine removed', () => {
+        undo();
+        this.app.refresh();
+      });
     }
 
     /* ---- Plans ---- */
 
     renderPlans() {
-      this.planList.innerHTML = this.notebook.plans.map((plan) => planRowHtml(plan, this.notebook.planMachines(plan.id).length)).join('');
+      this.planList.innerHTML = this.notebook.plans.map((plan) => swipeRowHtml(plan, Decide.machinesCount(this.notebook.planMachines(plan.id).length))).join('');
     }
 
     /** Asks for a name, then opens the new plan so its machines can be added. */
     addPlan() {
-      this.sheet.open({
+      this.askName({
         title: 'New plan',
-        text: { value: '', placeholder: 'name of the plan', label: 'Name of the plan' },
-        columns: 'none',
-        labels: [],
-        wheels: [],
+        placeholder: 'name of the plan',
+        label: 'Name of the plan',
         actionLabel: 'Add plan',
-        onAction: () => {
-          const name = this.sheet.textField.value.trim();
-          if (!name) return;
+        add: (name) => {
           if (this.notebook.planNameTaken(name)) {
             this.toast.show('There is a plan with that name already');
             return;
@@ -4983,6 +5186,13 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       byId('addPlanRow').addEventListener('click', (e) => {
         if (e.target.closest('.pencil-btn')) this.addPlan();
       });
+      byId('addMachineRow').addEventListener('click', (e) => {
+        if (e.target.closest('.pencil-btn')) this.addMachine();
+      });
+      new SwipeRows(this.ownList, {
+        onTap: (row) => this.app.open({ view: 'machineStats', machineId: row.dataset.key }),
+        onDelete: (row) => this.removeMachine(row.dataset.key),
+      });
       const planRows = new SwipeRows(this.planList, {
         onTap: (row) => this.app.open({ view: 'plan', planId: row.dataset.key }),
         onDelete: (row) => this.removePlan(row.dataset.key),
@@ -4997,12 +5207,13 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     }
   }
 
-  function planRowHtml(plan, count) {
-    const name = escapeHtml(plan.name);
+  /** A plan or a machine of your own: tap it to open it, drag it left to remove it. `note`: what is said after the name. */
+  function swipeRowHtml({ id, name: written }, note) {
+    const name = escapeHtml(written);
     return (
-      `<div class="row row--machine" role="listitem" tabindex="0" data-key="${escapeHtml(plan.id)}">` +
+      `<div class="row row--machine" role="listitem" tabindex="0" data-key="${escapeHtml(id)}">` +
       `<div class="row-content"><span class="name">${name}</span>` +
-      `<span class="mark stat-value">${Decide.machinesCount(count)}${Icons.chevron}</span></div>` +
+      `<span class="mark stat-value">${note}${Icons.chevron}</span></div>` +
       `<button class="row-delete" type="button" tabindex="-1" aria-label="Remove ${name}"><span>Delete</span></button>` +
       '</div>'
     );

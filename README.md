@@ -21,10 +21,18 @@ npm run test:all        # all of the above
 
 Logic lives in `<script data-testable>` blocks of `index.html`; only those are unit and mutation tested. What a screen decides (which key does what, what a button says) is in the `decide` block, so it is tested there too; the page blocks only draw. Known harmless mutants are listed in `tests/mutation/known-survivors.json`.
 
+## Cardio
+
+Cardio is a name with one number: minutes ("Treadmill 15 min") or the number of a class ("French Polynesia #3"). It is on the machine wheel of a new line, above the machines. The kg wheel then turns into minutes or the class number.
+
+Bike, cross trainer, rowing machine, stair climber and treadmill are always there. To add your own, write it once in the text field, like "French Polynesia #1". The next time it is on the wheel: minutes start on those of last time, a class on the next number. A class leaves the wheel when it is not in your last 30 times of cardio. While nothing is done yet today, the wheel starts on the cardio you did last.
+
+Cardio is saved as a text line, so old notebooks and backups work as they are.
+
 ## Machines
 
-A new notebook has 149 machines: the list in the `machineList` block of `index.html`, and Dumbbells. Machines are not added, renamed or removed. You find a machine on the page of its muscle group. Each machine has its own page: its muscle groups, what it works, and your weights on it.
+A new notebook has 149 machines: the list in the `machineList` block of `index.html`, and Dumbbells. You find a machine on the page of its muscle group. Not there? Add it at the bottom of the plans and machines tab, under "your own machines". Drag it left to remove it; the lines you wrote with it stay. The machines of the list are not renamed or removed. Each machine has its own page: its muscle groups, what it works, and your weights on it.
 
-There are twelve muscle groups: chest, back, shoulders, biceps, triceps, forearms, abs, glutes, quads, hamstrings, inner thighs and calves. A machine's main group is the group of what it works mostly; its second groups are those of what else it works. Each group has its own page: the machines it is the main group of, by muscle, then the ones it is a second group of. Dumbbells is in no group.
+There are twelve muscle groups: chest, back, shoulders, biceps, triceps, forearms, abs, glutes, quads, hamstrings, inner thighs and calves. A machine's main group is the group of what it works mostly; its second groups are those of what else it works. Each group has its own page: the machines it is the main group of, by muscle, then the ones it is a second group of. Dumbbells and your own machines are in no group.
 
 What each machine works comes from the list of exercises of [Workout Guide](https://github.com/bryllim/workout-guide) by Bryl Lim (`packages/workout-guide/manifest.json`, as it was on 27 August 2026, commit `aac599224bb9780305239607ef98540b7e0ce389`), under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Here it is in plainer words: "back of the shoulders" for rear delts. Changed this way, it is shared under the same license. Rotary torso and Glute ham raise are not in Workout Guide: what they work is our own. The rest of the app keeps its own license (see `LICENSE`).
