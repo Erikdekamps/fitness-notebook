@@ -77,9 +77,9 @@ test('cardio: pick it and its minutes; a machine after it has kg and reps again'
   await expectWheel(page, 'Weight in kg', '80');
   await expectWheel(page, 'Reps', '12');
   await pick(page, 'Machine', 'Treadmill');
-  await pick(page, 'Minutes', '20');
+  await pick(page, 'Minutes', '19'); // every minute is there, not steps of 2.5 like kg
   await actionButton(page).click();
-  expect(await lastDay(page)).toEqual(['Treadmill 20 min']);
+  expect(await lastDay(page)).toEqual(['Treadmill 19 min']);
 });
 
 test('cardio: not on the wheel when a set is changed', RULES, async ({ page }) => {
