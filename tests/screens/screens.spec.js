@@ -6,7 +6,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { test, expect, TODAY } from '../e2e/fixtures.js';
-import { actionButton, bringBack, expectWheel, lastDay, openApp, openMachineById, openMachines, openSettings, openTab, otherButton, pick, row, sheet, startDate, startWith, stillness, swipe } from '../e2e/app.js';
+import { actionButton, bringBack, expectWheel, finger, HOLD_MS, lastDay, openApp, openMachineById, openMachines, openSettings, openTab, otherButton, pick, row, sheet, startDate, startWith, stillness, swipe } from '../e2e/app.js';
 import { SCREENS_DIR } from './playwright.config.js';
 
 const SIDE = process.env.SCREENS_SIDE || 'head';
@@ -196,6 +196,29 @@ test('delete-a-line', async ({ page }) => {
   await looks(page, 'delete-a-line');
 });
 
+test('delete-a-line-far', async ({ page }) => {
+  await openApp(page);
+  const { x, y, width, height } = await row(page, 'Leg press').boundingBox();
+  const f = await finger(page);
+  await f.down(x + width - 10, y + height / 2);
+  await f.move(x + width - 40, y + height / 2);
+  await f.move(x + 60, y + height / 2); // so far that it goes when you let go
+  await expect(row(page, 'Leg press')).toHaveClass(/is-armed/);
+  await looks(page, 'delete-a-line-far');
+});
+
+test('move-a-line', async ({ page }) => {
+  await openApp(page);
+  const { x, y, width, height } = await row(page, 'Seated row').boundingBox();
+  const f = await finger(page);
+  await f.down(x + width / 2, y + height / 2);
+  await page.waitForTimeout(HOLD_MS);
+  await f.move(x + width / 2, y - 10);
+  await f.move(x + width / 2, y - height); // one line up, and a bit: the others step aside
+  await expect(row(page, 'Seated row')).toHaveClass(/is-moving/);
+  await looks(page, 'move-a-line');
+});
+
 test('message-with-undo', async ({ page }) => {
   await openApp(page);
   await row(page, 'Leg press').focus();
@@ -240,6 +263,16 @@ test('a-plan', async ({ page }) => {
   await looks(page, 'a-plan');
 });
 
+test('rename-a-plan', async ({ page }) => {
+  await startWith(page, PLANS);
+  await openApp(page);
+  await openMachines(page);
+  await page.locator('#planList .row').first().click();
+  await page.locator('#planTitle').getByRole('button').click();
+  await expect(page.getByRole('textbox', { name: 'Name of the plan' })).toBeFocused();
+  await looks(page, 'rename-a-plan');
+});
+
 test('new-plan', async ({ page }) => {
   await openApp(page);
   await openMachines(page);
@@ -254,6 +287,13 @@ test('muscle-group-second', async ({ page }) => {
   await page.locator('#groupList [data-group="chest"]').click();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await looks(page, 'muscle-group-second');
+});
+
+test('statistics-bottom', async ({ page }) => {
+  await openApp(page);
+  await openTab(page, 'stats');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await looks(page, 'statistics-bottom');
 });
 
 test('statistics-older-month', async ({ page }) => {
@@ -271,6 +311,21 @@ test('machine-statistics-year', async ({ page }) => {
   await openMachineById(page, LEG_PRESS.id);
   await page.evaluate(() => window.scrollTo(0, 400));
   await looks(page, 'machine-statistics-year');
+});
+
+test('settings-timer-off', async ({ page }) => {
+  await withSettings(page, { timerOn: false, kgStep: 0.5, textSize: 'small' });
+  await openApp(page);
+  await openSettings(page);
+  await looks(page, 'settings-timer-off');
+});
+
+test('settings-bottom', async ({ page }) => {
+  await withSettings(page, { restSeconds: 15 }); // the shortest: the button for less is off
+  await openApp(page);
+  await openSettings(page);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await looks(page, 'settings-bottom');
 });
 
 test('bring-a-copy-back', async ({ page }) => {
@@ -331,3 +386,11 @@ for (const [name, size] of Object.entries({ 'small-phone': { width: 320, height:
     await looks(page, `${name}-panel`);
   });
 }
+
+test('desktop-line-with-the-keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openApp(page);
+  await row(page, 'Leg press').focus();
+  expect(await row(page, 'Leg press').evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+  await looks(page, 'desktop-line-with-the-keyboard');
+});

@@ -99,6 +99,7 @@ Before you push: lint, types, `npm test`, and the spec files of what you touched
 | What a tap, a key or a swipe does | `tests/e2e/`, in the spec file of that part |
 | Something every screen has (a tab, a title, a row) | The specs that visit every screen: `layout`, `accessibility`, `names`, `keyboard` |
 | How a screen looks, or a new screen | `tests/screens/screens.spec.js` |
+| How it feels: a style for fingers, something that glides | `tests/e2e/feel.spec.js`: no picture shows that |
 | What is saved | `tests/unit/notebook.test.js`, and an old notebook (see above) |
 
 **A browser test**

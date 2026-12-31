@@ -61,3 +61,17 @@ test('every element the code looks up by its id is on the page, once', () => {
   const labelled = [...html.matchAll(/ aria-labelledby="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(labelled.filter((id) => !ids.includes(id)), []);
 });
+
+test('for browsers that differ, both ways of saying it are there', () => {
+  // No browser in the tests is that old, or has the bars of a real iPhone: without these lines all the other tests stay green.
+  for (const [what, css] of /** @type {[string, RegExp][]} */ ([
+    ['a panel is no higher than the room between the bars of a phone', /max-height: 100vh; max-height: 100dvh;/],
+    ['holding a line selects no words and opens no menu, in Safari too', /-webkit-user-select: none;\s+user-select: none;\s+-webkit-touch-callout: none;/],
+    ['a wheel has no scroll bar, in an older Safari too', /\.wheel::-webkit-scrollbar \{ display: none; \}/],
+    ['the icon of a line you drag, in an older Safari or Chrome too', /-webkit-mask: var\(--drag-icon\)[^;]+;\s+mask: var\(--drag-icon\)/],
+    ['an iPhone held sideways makes no words bigger', /-webkit-text-size-adjust: 100%;/],
+    ['nothing is under the notch, or under the bar at the bottom, of an iPhone', /--safe-top: env\(safe-area-inset-top, 0px\);\s+--safe-bottom: env\(safe-area-inset-bottom, 0px\);/],
+  ])) {
+    assert.match(html, css, what);
+  }
+});
