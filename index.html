@@ -355,7 +355,7 @@ button {
 }
 
 .sheet.is-open { transform: none; visibility: visible; transition: transform .3s var(--ease); }
-.sheet { overflow-y: auto; overscroll-behavior: contain; } /* never taller than the room above the keyboard: what is below scrolls */
+.sheet { max-height: 100vh; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; } /* never taller than the screen, or the room above the keyboard: what is below scrolls */
 .sheet-inner { display: flex; flex-direction: column; gap: 10px; max-width: 480px; margin: 0 auto; }
 .sheet-pickers { display: flex; flex-direction: column; gap: 10px; }
 .sheet.is-typing .sheet-pickers { height: 0; overflow: hidden; visibility: hidden; } /* folded, wheels keep their place */
@@ -501,7 +501,8 @@ button {
   color: var(--pen);
 }
 
-#planTitle { flex: 1 1 auto; min-width: 0; }
+#planTitle, #machineStatsTitle { flex: 1 1 auto; min-width: 0; }
+#machineStatsTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title-btn { display: block; width: 100%; height: var(--line); overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 
 .row.is-moving { z-index: 2; clip-path: none; }
@@ -565,11 +566,15 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   width: 100%;
-  height: var(--line);
+  min-height: var(--line);
   color: var(--pen);
   text-align: left;
 }
+
+.stat-link > span:first-child { min-width: 0; overflow-wrap: anywhere; } /* a long name runs on to the next ruled line */
+.stat-link > svg { flex: none; }
 
 .stat-value { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
 .stat-value.is-off { color: var(--pencil); }
@@ -850,11 +855,20 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     return rows;
   }
 
+  /** The storage of this browser, or null when it is blocked: with cookies off, only looking at localStorage is an error. */
+  function browserStorage() {
+    try {
+      return globalThis.localStorage;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   }
 
-  FN.util = { range, clamp, round2, formatKg, cleanName, sameName, newId, indexOr, inRows, escapeHtml };
+  FN.util = { range, clamp, round2, formatKg, cleanName, sameName, newId, indexOr, inRows, browserStorage, escapeHtml };
 })(globalThis.FN = globalThis.FN || {});
 </script>
 
@@ -1777,6 +1791,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 (function (FN) {
   'use strict';
   const { STORAGE_KEY } = FN.config;
+  const { browserStorage } = FN.util;
 
   const Store = {
     /** True when a value has the shape of notebook data. */
@@ -1785,7 +1800,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     },
 
     /** The saved notebook data, or null when there is none or it cannot be read. */
-    load(storage = globalThis.localStorage) {
+    load(storage = browserStorage()) {
       try {
         const saved = JSON.parse(storage.getItem(STORAGE_KEY));
         return Store.isNotebookData(saved) ? saved : null;
@@ -1795,7 +1810,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     },
 
     /** Saves notebook data. Returns false when storage is blocked; the app then keeps working in memory. */
-    save(data, storage = globalThis.localStorage) {
+    save(data, storage = browserStorage()) {
       try {
         storage.setItem(STORAGE_KEY, JSON.stringify(data));
         return true;
@@ -1822,6 +1837,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 (function (FN) {
   'use strict';
   const { PREFS_KEY, REST_TIMES_S, KG_STEPS, TEXT_SIZES, DEFAULT_PREFS } = FN.config;
+  const { browserStorage } = FN.util;
 
   /** The value when it is one of the allowed ones, else the fallback. */
   const oneOf = (allowed, value, fallback) => (allowed.includes(value) ? value : fallback);
@@ -1839,7 +1855,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     },
 
     /** The saved settings, or the defaults when there are none or they cannot be read. */
-    load(storage = globalThis.localStorage) {
+    load(storage = browserStorage()) {
       try {
         return Prefs.clean(JSON.parse(storage.getItem(PREFS_KEY)));
       } catch (_) {
@@ -1848,7 +1864,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     },
 
     /** Saves settings. Returns false when storage is blocked. */
-    save(prefs, storage = globalThis.localStorage) {
+    save(prefs, storage = browserStorage()) {
       try {
         storage.setItem(PREFS_KEY, JSON.stringify(Prefs.clean(prefs)));
         return true;
@@ -1876,6 +1892,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 (function (FN) {
   'use strict';
   const { TIMER_KEY } = FN.config;
+  const { browserStorage } = FN.util;
   const { Prefs } = FN.prefs;
 
   const RestTimer = {
@@ -1892,7 +1909,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     },
 
     /** The saved end time, or null. */
-    load(storage = globalThis.localStorage) {
+    load(storage = browserStorage()) {
       try {
         const value = JSON.parse(storage.getItem(TIMER_KEY));
         return Number.isFinite(value) ? value : null;
@@ -1902,7 +1919,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     },
 
     /** Saves the end time; null clears it. */
-    save(endsAt, storage = globalThis.localStorage) {
+    save(endsAt, storage = browserStorage()) {
       try {
         if (endsAt === null) storage.removeItem(TIMER_KEY);
         else storage.setItem(TIMER_KEY, JSON.stringify(endsAt));
