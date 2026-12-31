@@ -147,6 +147,103 @@ test('two tabs: a change in one shows up in the other', async ({ page, newTab })
   await expect(other.getByRole('switch', { name: 'after each set' })).toHaveAttribute('aria-checked', 'false');
 });
 
+/* ---- What is asked, and what can go wrong ---- */
+
+/** A small backup: two days, a plan and two machines. */
+const SMALL = {
+  app: 'fitness-notebook',
+  version: 1,
+  machines: [{ id: 'm-leg-press', name: 'Leg press' }, { id: 'm-sled', name: 'Sled push' }],
+  plans: [{ id: 'p', name: 'Leg day', machineIds: ['m-leg-press'] }],
+  lines: [
+    { id: 'd1', type: 'date', date: '2025-03-02' },
+    { id: 'a', type: 'machine', machineId: 'm-leg-press', name: 'Leg press', weight: 60, sets: 3, reps: 12 },
+    { id: 'd2', type: 'date', date: '2026-11-20', plan: 'Leg day' },
+  ],
+};
+const fileOf = (backup, name = 'my copy.json') => ({ name, mimeType: 'application/json', buffer: Buffer.from(typeof backup === 'string' ? backup : JSON.stringify(backup)) });
+
+test('before it replaces anything it says what is in the copy', async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  await page.locator('#importFile').setInputFiles(fileOf(SMALL));
+  await expect(page.getByRole('dialog', { name: 'Import a notebook' })).toBeVisible();
+  await expect(page.locator('#sheetInfo h3')).toHaveText('my copy.json');
+  await expect(page.locator('#sheetInfo p')).toHaveText([
+    '3 lines, from 02/03/25 to 20/11',
+    '2 machines',
+    '1 plan',
+    'This replaces the notebook and the machines on this phone.',
+  ]);
+  await expect(actionButton(page)).toBeFocused();
+  await actionButton(page).click();
+  await expect(page.getByText('Notebook replaced')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'remove the example lines' })).toBeHidden(); // settings are drawn again: no examples any more
+});
+
+test('the same file can be picked twice in a row', async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  for (let time = 1; time <= 2; time++) {
+    await page.locator('#importFile').setInputFiles(fileOf(SMALL));
+    await expect(actionButton(page), `time ${time}`).toHaveText('Replace my notebook');
+    await page.keyboard.press('Escape');
+    await expect(sheet(page)).not.toHaveClass(/is-open/);
+  }
+  expect(await page.locator('#importFile').evaluate((input) => /** @type {HTMLInputElement} */ (input).value)).toBe('');
+});
+
+test('pasted text goes by the name "Pasted text"', RULES, async ({ page }) => {
+  await openApp(page);
+  await bringBack(page, 'text');
+  await page.getByRole('textbox', { name: 'Text of a backup' }).fill(JSON.stringify(SMALL));
+  await actionButton(page).click();
+  await expect(page.locator('#sheetInfo h3')).toHaveText('Pasted text');
+});
+
+for (const [what, backup, message] of /** @type {[string, any, string][]} */ ([
+  ['is empty', '', 'There is nothing to import'],
+  ['is no JSON', 'leg press 80 kg', 'That is not a backup'],
+  ['is from another app', { ...SMALL, app: 'other' }, 'That is not a Fitness Notebook backup'],
+  ['is from a newer version of the app', { ...SMALL, version: 2 }, 'That backup is from a newer version of the app'],
+])) {
+  test(`a file that ${what}: it says so and changes nothing`, RULES, async ({ page }) => {
+    await openApp(page);
+    await openSettings(page);
+    await page.locator('#importFile').setInputFiles(fileOf(backup));
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(sheet(page)).not.toHaveClass(/is-open/);
+    await backTo(page, 'notebook');
+    expect(await lastDay(page)).toEqual(EXAMPLE_LAST_DAY);
+  });
+}
+
+test('a file that cannot be read: it says so', RULES, async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  await page.evaluate(() => {
+    // What a phone does when the file is in the cloud and there is no reception.
+    FileReader.prototype.readAsText = function () { setTimeout(() => this.onerror?.(/** @type {any} */ (new ProgressEvent('error')))); };
+  });
+  await page.locator('#importFile').setInputFiles(fileOf(SMALL));
+  await expect(page.getByText('That file could not be read')).toBeVisible();
+});
+
+test('saving a copy leaves nothing behind on the page, and can be done again', RULES, async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  const elements = () => page.evaluate(() => document.body.children.length);
+  const before = await elements();
+  for (let time = 1; time <= 2; time++) {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'save a copy' }).click()]);
+    expect(await download.failure()).toBeNull();
+    const text = readFileSync(await download.path(), 'utf8');
+    expect(text).toContain('\n  "app": "fitness-notebook"'); // written out, so a person can read it too
+    expect(new Date(JSON.parse(text).exportedAt).toISOString().slice(0, 10)).toBe('2026-11-23');
+  }
+  expect(await elements()).toBe(before);
+});
+
 /* ---- Pasting without the keyboard ---- */
 
 /** Opens the panel to paste the text of a backup in. */

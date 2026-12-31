@@ -27,7 +27,7 @@ function isSkipped(entry, project) {
  */
 export async function runTest(entry, project, { browser, baseURL, testInfo, bug = null, limit = 0 }) {
   if (isSkipped(entry, project)) return { skipped: true };
-  const use = { ...DEVICES[project], baseURL };
+  const use = { ...DEVICES[project], baseURL, ...entry.scope.use };
   const contexts = [];
   const pages = [];
   const seen = {};

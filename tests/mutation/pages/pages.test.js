@@ -12,6 +12,7 @@ check('collector: every test by its file, describe blocks and title, with the ho
     test('plain', () => 1);
     test('a rule', { tag: '@rules' }, () => 2);
     test.describe('phone', () => {
+      test.use({ timezoneId: 'UTC' });
       test.skip(onPhone, 'touch');
       test.beforeEach(second);
       test('inside', () => 3);
@@ -23,6 +24,7 @@ check('collector: every test by its file, describe blocks and title, with the ho
   assert.deepEqual(collected.map((entry) => entry.tag), ['', '@rules', '', '', '']);
   assert.deepEqual(collected.map((entry) => entry.scope.hooks), [[first], [first], [first, second], [first], []]);
   assert.deepEqual(collected.map((entry) => entry.scope.skips.length), [0, 0, 1, 0, 0]);
+  assert.deepEqual(collected.map((entry) => entry.scope.use), [{}, {}, { timezoneId: 'UTC' }, {}, {}]);
   assert.deepEqual(collected.map((entry) => entry.body()), [1, 2, 3, 4, 5]);
 });
 

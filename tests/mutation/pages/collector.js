@@ -3,22 +3,22 @@
  * put their tests in a list, instead of handing them to Playwright. So one test can run again and again,
  * each time on a page with another bug in it, without starting a new browser.
  *
- * It knows the parts of `test` that the spec files use: test, test.describe, test.beforeEach and test.skip.
+ * It knows the parts of `test` that the spec files use: test, test.describe, test.beforeEach, test.skip and test.use.
  */
 
 /** Thrown when a test skips itself. */
 export class Skipped extends Error {}
 
-/** @typedef {{ titles: string[], hooks: Function[], skips: Function[] }} Scope */
+/** @typedef {{ titles: string[], hooks: Function[], skips: Function[], use: object }} Scope */
 /** @type {{ id: string, tag: string, scope: Scope, body: Function }[]} */
 export const collected = [];
 
 /** @type {Scope} */
-let scope = { titles: [], hooks: [], skips: [] };
+let scope = { titles: [], hooks: [], skips: [], use: {} };
 
 /** Runs `load`, which imports one spec file: its tests go by the name of the file. */
 export async function collectFile(file, load) {
-  scope = { titles: [file], hooks: [], skips: [] };
+  scope = { titles: [file], hooks: [], skips: [], use: {} };
   await load();
 }
 
@@ -30,9 +30,12 @@ export function test(title, ...rest) {
 
 test.beforeEach = (hook) => scope.hooks.push(hook);
 
+/** Options for the browser context of the tests in this block, such as another time zone. */
+test.use = (options) => Object.assign(scope.use, options);
+
 test.describe = (title, define) => {
   const outer = scope;
-  scope = { titles: [...outer.titles, title], hooks: [...outer.hooks], skips: [...outer.skips] };
+  scope = { titles: [...outer.titles, title], hooks: [...outer.hooks], skips: [...outer.skips], use: { ...outer.use } };
   define();
   scope = outer;
 };
