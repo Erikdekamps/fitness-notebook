@@ -110,6 +110,21 @@ test('the name of a plan: the cursor starts after it, Escape keeps the old one',
   await expect(page.locator('#planTitle')).toHaveText('Leg day 2');
 });
 
+test('a touch beside the field keeps the new name, also on a phone that leaves the cursor in it', async ({ page }) => {
+  await startWith(page, LEG_DAY);
+  await openApp(page);
+  await openMachines(page);
+  await page.locator('#planList .row').first().click();
+  await page.getByRole('button', { name: 'Leg day: tap to change the name' }).click();
+  const field = page.locator('#planTitle').getByRole('textbox');
+  await field.fill(' Leg day 3 ');
+  await field.dispatchEvent('pointerdown'); // in the field: you go on writing
+  await expect(field).toBeFocused();
+  await page.locator('#planMachines').dispatchEvent('pointerdown'); // only the touch: on an iPhone plain paper takes no focus
+  await expect(field).toHaveCount(0);
+  expect(await page.locator('#planTitle').innerText()).toBe('Leg day 3');
+});
+
 test('a name that is taken: the field shakes and stays, each time', RULES, async ({ page }) => {
   await startWith(page, LEG_DAY);
   await openApp(page);

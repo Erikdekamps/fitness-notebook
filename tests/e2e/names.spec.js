@@ -154,14 +154,31 @@ test('a very long word that you are still typing runs on to the next line too', 
 });
 
 test('a name that is too long for the wheel gets smaller letters there; the others keep their size', async ({ page }) => {
-  await startWith(page, { ...LONG_NOTEBOOK, machines: [...LONG_NOTEBOOK.machines, { id: 's', name: 'Slee' }] });
+  const BIT_LONG = 'Seated leg press machine left';
+  const HUGE = `${ONE_WORD} ${ONE_WORD}`;
+  await page.setViewportSize({ width: 390, height: 664 });
+  await startWith(page, {
+    machines: [{ id: 's', name: 'Slee' }, { id: 'b', name: BIT_LONG }, { id: 'h', name: HUGE }],
+    lines: [{ id: 'd', type: 'date', date: '2026-11-20' }, { id: '1', type: 'machine', machineId: 'b', name: BIT_LONG, weight: 80, sets: 3, reps: 12 }],
+  });
   await openApp(page);
-  await row(page, LONG).first().click();
+  await row(page, BIT_LONG).click();
   await expect(sheet(page)).toHaveClass(/is-open/);
-  const size = (name) => page.locator('#sheetWheels .wheel').first().locator('.wheel-item').filter({ hasText: new RegExp(`^${name}$`) }).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const item = (name) => page.locator('#sheetWheels .wheel').first().locator('.wheel-item').filter({ hasText: new RegExp(`^${name}$`) });
+  const size = (name) => item(name).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(await size('Slee')).toBe(19);
-  expect(await size(LONG)).toBeLessThan(19);
-  expect(await size(LONG)).toBeGreaterThanOrEqual(12); // still readable
+  expect(await size(HUGE)).toBe(12); // not smaller: still readable, and cut off
+  const smaller = await size(BIT_LONG);
+  expect(smaller).toBeLessThan(19);
+  expect(smaller).toBeGreaterThan(12);
+
+  // Just small enough: one size up it would not fit. It is the picked one, so it stands there in its widest letters.
+  const isCutOff = (px) => item(BIT_LONG).evaluate((el, fontSize) => {
+    /** @type {HTMLElement} */ (el).style.fontSize = `${fontSize}px`;
+    return el.scrollWidth > el.clientWidth;
+  }, px);
+  expect(await isCutOff(smaller)).toBe(false);
+  expect(await isCutOff(smaller + 1)).toBe(true);
 });
 
 /* ---- No name, and names with spaces ---- */

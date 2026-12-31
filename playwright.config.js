@@ -26,13 +26,15 @@ export default defineConfig({
   retries: CI ? 1 : 0,
   failOnFlakyTests: CI, // a test that only passes on its second try is a broken test
   workers: CI ? 4 : undefined, // a GitHub runner has 4 CPUs
+  timeout: 60_000, // for the whole test: room for a machine that is slow for a while. A step that is stuck fails long before it
   outputDir: 'test-results',
   reporter: CI
-    ? [['github'], ['list'], ['html', { open: 'never', outputFolder: 'reports/e2e' }]]
-    : [['list'], ['html', { open: 'never', outputFolder: 'reports/e2e' }]],
+    ? [['github'], ['list'], ['./tests/e2e/slow-steps.js'], ['html', { open: 'never', outputFolder: 'reports/e2e' }]]
+    : [['list'], ['./tests/e2e/slow-steps.js'], ['html', { open: 'never', outputFolder: 'reports/e2e' }]],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: 'on-first-retry',
+    actionTimeout: 15_000, // a tap or a key that never lands says so itself, instead of the whole test being "too slow"
     timezoneId: 'Europe/Amsterdam',
     locale: 'nl-NL',
   },

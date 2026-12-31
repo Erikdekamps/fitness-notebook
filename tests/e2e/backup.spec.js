@@ -206,7 +206,8 @@ test('the same file can be picked twice in a row', async ({ page }) => {
   await openSettings(page);
   for (let time = 1; time <= 2; time++) {
     await page.locator('#importFile').setInputFiles(fileOf(SMALL));
-    await expect(actionButton(page), `time ${time}`).toHaveText('Replace my notebook');
+    await expect(sheet(page), `time ${time}`).toHaveClass(/is-open/); // its button still says the same from last time
+    await expect(actionButton(page)).toHaveText('Replace my notebook');
     await page.keyboard.press('Escape');
     await expect(sheet(page)).not.toHaveClass(/is-open/);
   }
@@ -325,8 +326,11 @@ test.describe('the clipboard', () => {
     const other = await watched(await fresh.newPage());
     await openImportText(other);
     await other.evaluate((t) => navigator.clipboard.writeText(t), text);
+    await actionButton(other).click(); // nothing in it yet: the panel says so
+    await expect(other.locator('#sheetError')).toBeVisible();
     await other.getByRole('button', { name: 'Paste from clipboard' }).click();
     await expect(other.getByRole('textbox', { name: 'Text of a backup' })).toHaveValue(text);
+    await expect(other.locator('#sheetError')).toBeHidden();
 
     await actionButton(other).click(); // Check the text
     await actionButton(other).click(); // Replace my notebook

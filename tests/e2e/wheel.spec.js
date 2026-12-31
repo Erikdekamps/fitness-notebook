@@ -13,11 +13,53 @@ test.beforeEach(async ({ page }) => {
   await stillness(page); // the panel has slid up: the wheels are where they stay
 });
 
-test('tap an item on a wheel to pick it', async ({ page }) => {
+test('tap an item on a wheel to pick it; the line in pencil goes along', async ({ page }) => {
   await item(page, '13').click();
   await expect(reps(page)).toHaveAttribute('aria-valuetext', '13');
+  await expect(page.locator('#rowNext .nums')).toHaveText('20 × 13 × 1');
   await item(page, '11').click();
   await expect(reps(page)).toHaveAttribute('aria-valuetext', '11');
+  await expect(page.locator('#rowNext .nums')).toHaveText('20 × 11 × 1');
+});
+
+test('a wheel that turns says every number it passes', async ({ page }) => {
+  await reps(page).evaluate((el) => {
+    const passed = /** @type {any} */ (window).passed = [];
+    new MutationObserver(() => passed.push(el.getAttribute('aria-valuetext'))).observe(el, { attributeFilter: ['aria-valuetext'] });
+  });
+  await item(page, '14').click(); // it glides there, past 13
+  await expect(reps(page)).toHaveAttribute('aria-valuetext', '14');
+  expect(await page.evaluate(() => /** @type {any} */ (window).passed)).toEqual(['13', '14']);
+});
+
+test('a tap on the empty part of a wheel, before its first or after its last, does nothing', async ({ page }) => {
+  await reps(page).focus();
+  for (const [key, last, dy] of /** @type {const} */ ([['Home', '1', -60], ['End', '50', 60]])) {
+    await page.keyboard.press(key);
+    await expect(reps(page)).toHaveAttribute('aria-valuetext', last);
+    const { x, y, width, height } = await reps(page).boundingBox();
+    await page.mouse.click(x + width / 2, y + height / 2 + dy);
+    await page.waitForTimeout(300);
+    await expect(reps(page)).toHaveAttribute('aria-valuetext', last);
+  }
+});
+
+test('names stand on the left of their wheel, under each other; numbers in the middle', async ({ page }) => {
+  /** Where the words of the items around the picked one start, and where their middle is, from the left of the wheel. */
+  const places = (name) => page.getByRole('spinbutton', { name, exact: true }).evaluate((el) => {
+    const left = el.getBoundingClientRect().left;
+    const around = [...el.querySelectorAll('.wheel-item')].filter((node) => /** @type {HTMLElement} */ (node).style.transform);
+    return around.map((node) => {
+      const words = document.createRange();
+      words.selectNodeContents(node);
+      const box = words.getBoundingClientRect();
+      return { start: Math.round(box.left - left), middle: Math.round(box.left + box.width / 2 - left), wheel: Math.round(el.clientWidth / 2) };
+    });
+  });
+  const names = await places('Machine');
+  expect(new Set(names.map(({ middle }) => middle)).size).toBeGreaterThan(1); // some names are longer than others…
+  expect(Math.max(...names.map(({ start }) => start))).toBeLessThan(24); // …and all start on the left
+  for (const { middle, wheel } of await places('Reps')) expect(Math.abs(middle - wheel)).toBeLessThanOrEqual(1);
 });
 
 test.describe('with a mouse', () => {
@@ -36,6 +78,33 @@ test.describe('with a mouse', () => {
     await expect(reps(page)).toHaveAttribute('aria-valuetext', '14');
     await page.waitForTimeout(300); // a tap on the item under the mouse would have turned it on
     await expect(reps(page)).toHaveAttribute('aria-valuetext', '14');
+  });
+
+  test('a hand that trembles 3 px still taps; from 4 px on it drags', async ({ page }) => {
+    const press = async (text, dy) => {
+      const { x, y, width, height } = await item(page, text).boundingBox();
+      await page.mouse.move(x + width / 2, y + height / 2);
+      await page.mouse.down();
+      await page.mouse.move(x + width / 2, y + height / 2 + dy);
+      await page.mouse.up();
+      await page.waitForTimeout(400);
+    };
+    await press('14', 3);
+    await expect(reps(page)).toHaveAttribute('aria-valuetext', '14');
+    await press('16', 4); // too short a drag to turn it, and no tap
+    await expect(reps(page)).toHaveAttribute('aria-valuetext', '14');
+    await item(page, '15').click(); // the next tap is a tap again
+    await expect(reps(page)).toHaveAttribute('aria-valuetext', '15');
+  });
+
+  test('a press on the edge of a wheel that lets go on the one next to it is for neither', async ({ page }) => {
+    const { x, y, height } = await reps(page).boundingBox();
+    await page.mouse.move(x - 1, y + height / 2 + 36); // the last pixel of the kg wheel, on the item under the picked one
+    await page.mouse.down();
+    await page.mouse.move(x + 1, y + height / 2 + 36);
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    await expect(page.locator('#rowNext .nums')).toHaveText('20 × 12 × 1');
   });
 
   test('a press without a drag changes nothing', async ({ page }) => {

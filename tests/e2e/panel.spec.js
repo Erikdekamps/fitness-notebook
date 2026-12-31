@@ -1,6 +1,6 @@
 /** The panel at the bottom: what it is called, what has the focus, what folds away, and that you can always see the line you are on. */
 import { test, expect, RULES } from './fixtures.js';
-import { actionButton, addLine, bringBack, expectWheel, lastDay, openApp, openMachines, openSettings, openTab, otherButton, pick, row, sheet, showKeyboard, startDate, startWith, stillness } from './app.js';
+import { actionButton, addLine, bringBack, expectWheel, finger, lastDay, openApp, openMachines, openSettings, openTab, otherButton, pick, row, sheet, showKeyboard, startDate, startWith, stillness } from './app.js';
 
 const wheel = (page, name) => page.getByRole('spinbutton', { name, exact: true });
 const labels = (page) => page.locator('#sheetLabels span').allTextContents();
@@ -376,7 +376,7 @@ test('with the keyboard up the panel stands on it, also when the browser pushed 
   expect(await bottom()).toBe(screen);
   await showKeyboard(page, 300);
   expect(await bottom()).toBe(300);
-  await showKeyboard(page, 300, 60); // the room that is left starts 60 px lower
+  await showKeyboard(page, 300, { offsetTop: 60, event: 'scroll' }); // the room that is left starts 60 px lower
   expect(await bottom()).toBe(360);
   await showKeyboard(page, screen); // and down again
   expect(await bottom()).toBe(screen);
@@ -392,6 +392,98 @@ test('with hardly any room the field you type in is the part that shows', RULES,
   const field = await page.getByRole('textbox', { name: 'Name of the plan' }).boundingBox();
   expect(field.y).toBeGreaterThanOrEqual(0);
   expect(field.y + field.height).toBeLessThanOrEqual(70);
+});
+
+test('the wheels stand next to each other, each under its own label', async ({ page }) => {
+  await startWith(page, LEG_DAY);
+  await openApp(page);
+  /** Each wheel with the label above it: where both are, and where the words of the label stand. */
+  const columns = () => page.evaluate(() => {
+    const box = (el) => { const { left, right, top } = el.getBoundingClientRect(); return { left, right, top }; };
+    const words = (el) => { const range = document.createRange(); range.selectNodeContents(el); return box(range); };
+    const above = [...document.querySelectorAll('#sheetLabels span')];
+    return [...document.querySelectorAll('#sheetWheels .wheel')].map((el, i) => ({ text: above[i].textContent, wheel: box(el), label: box(above[i]), words: words(above[i]) }));
+  });
+  /** `names`: the labels of the wheels with names on them. Those start on the left, like the names; the others stand in the middle. */
+  const expectLinedUp = async (names) => {
+    await stillness(page);
+    const all = await columns();
+    all.forEach(({ text, wheel: under, label, words }, i) => {
+      expect(Math.abs(under.left - label.left) + Math.abs(under.right - label.right), text).toBeLessThan(1);
+      expect(under.top, text).toBe(all[0].wheel.top);
+      if (i) expect(under.left, text).toBeGreaterThanOrEqual(all[i - 1].wheel.right);
+      if (names.includes(text)) expect(words.left - under.left, text).toBeLessThan(24);
+      else if (text) expect(Math.abs(words.left + words.right - under.left - under.right), text).toBeLessThan(4);
+    });
+    return all;
+  };
+
+  await addButton(page).click();
+  await expectLinedUp(['Machine']);
+  await pick(page, 'Machine', 'Treadmill');
+  await expectLinedUp(['Cardio']);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Start a new date' }).click();
+  await expectLinedUp(['plan']);
+  await page.keyboard.press('Escape');
+  await page.locator('#lines .row--date').click(); // three small wheels: in the middle of the panel
+  const all = await expectLinedUp([]);
+  const { x, width } = await sheet(page).boundingBox();
+  expect(Math.abs(all[0].wheel.left - x - (x + width - all.at(-1).wheel.right))).toBeLessThan(2);
+});
+
+test('when a panel closes nothing in it keeps the focus: the keyboard of the phone goes down', async ({ page }) => {
+  await openApp(page);
+  await openMachines(page);
+  for (const close of ['Escape', 'Enter']) {
+    await page.getByRole('button', { name: 'tap here to add a plan' }).click();
+    const field = page.getByRole('textbox', { name: 'Name of the plan' });
+    await expect(field).toBeFocused();
+    await field.fill('Push');
+    await page.keyboard.press(close);
+    await expect(sheet(page)).not.toHaveClass(/is-open/);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  }
+});
+
+test.describe('a finger on an open panel', () => {
+  test.skip(({ isMobile, browserName }) => !isMobile || browserName !== 'chromium', 'only Chromium gets real touch events, which scroll the page');
+
+  /** Drags a finger `dy` px over the middle of an element, or `from` px under its top. */
+  async function drag(page, locator, dy, from) {
+    const { x, y, width, height } = await locator.boundingBox();
+    const start = y + (from ?? height / 2);
+    const touch = await finger(page);
+    await touch.down(x + width / 2, start);
+    for (let i = 1; i <= 8; i++) await touch.move(x + width / 2, start + (dy * i) / 8);
+    await touch.up();
+    await page.waitForTimeout(200);
+  }
+
+  test('the paper behind it stays where it is, on the panel and beside it', async ({ page }) => {
+    await openApp(page);
+    await addButton(page).click();
+    await stillness(page);
+    await page.waitForTimeout(400); // the page has made room for the panel
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before).toBeGreaterThan(200);
+    await drag(page, page.locator('#sheetLabels'), 120);
+    await drag(page, page.locator('#backdrop'), 120, 60);
+    await drag(page, ownLine(page), 120);
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+    await expect(sheet(page)).toHaveClass(/is-open/); // a drag is no tap
+  });
+
+  test('a panel that is higher than the room it has scrolls, to reach its buttons', async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 230 });
+    await openApp(page);
+    await addButton(page).click();
+    await stillness(page);
+    const scrolled = () => sheet(page).evaluate((el) => el.scrollTop);
+    expect(await scrolled()).toBe(0);
+    await drag(page, page.locator('#sheetLabels'), -80);
+    expect(await scrolled()).toBeGreaterThan(20);
+  });
 });
 
 /* ---- Lines with something special ---- */

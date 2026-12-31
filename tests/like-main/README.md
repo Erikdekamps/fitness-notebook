@@ -18,4 +18,5 @@ What is different is listed in one comment on the pull request, by the names of 
 ## When something works differently on purpose
 
 The check fails, so a change nobody meant does not slip through. When every line in the comment is meant, add the
-label **works differently on purpose** to the pull request: the check runs again and passes.
+label **works differently on purpose** to the pull request: the check runs again and passes. A new push takes the label off,
+because it can bring something nobody has looked at yet.
