@@ -63,7 +63,7 @@ test('a second message gets its own 5 seconds', RULES, async ({ page }) => {
   await page.clock.fastForward(4000);
   await remove(page, 'Seated row');
   await page.clock.fastForward(3000); // 7 seconds after the first, 3 after the second
-  await expect(undo(page)).toBeVisible();
+  await expect(message(page)).toHaveClass(/is-visible/); // a message that goes can still be seen for a moment
   await page.clock.fastForward(2500);
   await expect(undo(page)).toBeHidden();
 });

@@ -54,6 +54,20 @@ test('the notebook is where you left it; every other screen starts at its top', 
   expect(await scrollY(page)).toBe(700);
 });
 
+test('a tap on the tab of the notebook, when you are on it, leaves it where it is', async ({ page }) => {
+  await startWith(page, LONG_NOTEBOOK);
+  await openApp(page);
+  const bottom = await scrollY(page);
+  expect(bottom).toBeGreaterThan(700);
+  await openTab(page, 'notebook');
+  await page.waitForTimeout(200);
+  expect(await scrollY(page)).toBe(bottom); // it does not jump to your first day
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await openTab(page, 'notebook');
+  await page.waitForTimeout(200);
+  expect(await scrollY(page)).toBe(300);
+});
+
 test('after a line at the bottom the notebook is at the bottom, whatever you were reading', async ({ page }) => {
   await startWith(page, LONG_NOTEBOOK);
   await openApp(page);
@@ -65,6 +79,14 @@ test('after a line at the bottom the notebook is at the bottom, whatever you wer
   await expect.poll(toBottom).toBe(0);
   await addLine(page, { machine: 'Leg press', kg: '80' });
   await expect.poll(toBottom).toBe(0); // the very bottom
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: size.width, height: 1100 }); // here the page does not have to move for the panel
+  for (const line of [{ text: 'on a high screen' }, { machine: 'Leg press', kg: '80', reps: '9' }]) {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await addLine(page, line);
+    await expect.poll(toBottom).toBe(0);
+  }
+  await page.setViewportSize(size);
   // A line changed further up stays under your eyes.
   await page.evaluate(() => window.scrollTo(0, 0));
   await row(page, 'line 2').first().click();
@@ -187,6 +209,7 @@ test('press one thing and let go on the next: neither opens', RULES, async ({ pa
     expect(await showing(page)).toEqual(before);
     await expect(sheet(page)).not.toHaveClass(/is-open/);
   };
+  await pressThenLetGoOn('#rowNext button', '#rowDate button');
   await pressThenLetGoOn('[data-tab="machines"]', '[data-tab="stats"]');
   await openTab(page, 'stats');
   await pressThenLetGoOn('#statsBody [data-machine="m"]', '#statsBody [data-machine="x"]');
@@ -201,15 +224,18 @@ test('press one thing and let go on the next: neither opens', RULES, async ({ pa
   await pressThenLetGoOn('#machineStatsBody [data-group="quads"]', '#machineStatsBody [data-group="glutes"]');
 });
 
-test('turn the phone: the arrow back to today comes when today is out of sight now', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 664 });
+test('turn the phone: the arrow back to today comes when today is out of sight now, though nothing scrolled', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
   await startWith(page, LONG_NOTEBOOK);
   await openApp(page);
   const arrow = page.getByRole('button', { name: 'Back to today' });
+  await page.locator('#addArea').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 800)); // today stands near the end of the screen
+  await expect.poll(() => page.locator('#addArea').evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBe(800);
   await expect(arrow).toBeHidden();
-  await page.setViewportSize({ width: 390, height: 300 });
-  await page.evaluate(() => window.scrollBy(0, -200));
+  const before = await scrollY(page);
+  await page.setViewportSize({ width: 390, height: 600 });
   await expect(arrow).toBeVisible();
+  expect(await scrollY(page)).toBe(before);
   await page.setViewportSize({ width: 390, height: 900 });
   await expect(arrow).toBeHidden();
 });
@@ -258,30 +284,43 @@ test('a tap on a heading, or beside a button, does nothing', RULES, async ({ pag
 });
 
 test.describe('the handwriting comes in late, as it does on a slow phone', () => {
-  /** Holds the font back until the test lets it go. Without it every line is wider or narrower, so the page has another height. */
+  /**
+   * Holds the font back until the test lets it go. Its letters are 2.5 times as wide here: with it every line needs two
+   * ruled lines, so the page gets twice as high the moment it is there.
+   */
   async function holdFont(page) {
     let letGo;
     const wait = new Promise((resolve) => { letGo = resolve; });
     await page.route('**/*.woff2*', async (route) => { await wait; await route.continue(); });
+    await page.route('**/index.html', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace('format("woff2");', 'format("woff2"); size-adjust: 250%;') });
+    });
     return letGo;
   }
-  const text = 'a line that is just about as wide as the paper of a phone';
-  const WIDE = { lines: [{ id: 'd', type: 'date', date: '2026-11-20' }, ...Array.from({ length: 60 }, (_, i) => ({ id: `t${i}`, type: 'text', text: `${i} ${text}` }))] };
+  const SHORT = { lines: [{ id: 'd', type: 'date', date: '2026-11-20' }, ...Array.from({ length: 60 }, (_, i) => ({ id: `t${i}`, type: 'text', text: `line ${i} is short` }))] };
+  const height = (page) => page.evaluate(() => document.documentElement.scrollHeight);
   const atBottom = (page) => page.evaluate(() => Math.abs(document.documentElement.scrollHeight - window.innerHeight - window.scrollY) <= 1);
+  test.beforeEach(({ page }) => page.setViewportSize({ width: 390, height: 664 }));
 
-  test('the notebook is at the bottom before it, and after it', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 664 });
+  test('the notebook is at the bottom at once, and again when it is there', async ({ page }) => {
+    await page.addInitScript(() => {
+      const places = /** @type {any} */ (window).places = new Set();
+      window.addEventListener('scroll', () => places.add(Math.round(window.scrollY)));
+    });
     const letGo = await holdFont(page);
-    await startWith(page, WIDE);
+    await startWith(page, SHORT);
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => atBottom(page)).toBe(true);
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => /** @type {any} */ (window).places.size)).toBe(1); // it jumped there, it did not roll
+    const before = await height(page);
     letGo();
-    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => height(page)).toBeGreaterThan(before * 1.5);
     await expect.poll(() => atBottom(page)).toBe(true);
   });
 
   test('when you are on another screen by then, that one stays at its top', RULES, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 664 });
     const letGo = await holdFont(page);
     await startWith(page, { lines: [{ id: 'd', type: 'date', date: '2026-11-20' }] }); // it fits the screen: both screens start at 0
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
@@ -293,15 +332,15 @@ test.describe('the handwriting comes in late, as it does on a slow phone', () =>
   });
 
   test('when you are reading something else by then, the page does not jump', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 664 });
     const letGo = await holdFont(page);
-    await startWith(page, WIDE);
+    await startWith(page, SHORT);
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => atBottom(page)).toBe(true);
     await page.evaluate(() => window.scrollTo(0, 100));
+    const before = await height(page);
     letGo();
-    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => height(page)).toBeGreaterThan(before * 1.5);
     await page.waitForTimeout(200);
-    expect(await scrollY(page)).toBeLessThan(300); // about where it was: lines above it may have become a little higher
+    expect(await scrollY(page)).toBeLessThan(400); // about where it was: the two lines above it need more room now
   });
 });

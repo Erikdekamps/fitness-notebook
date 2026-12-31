@@ -211,6 +211,12 @@ test('spaces around and inside a name are tidied up', RULES, async ({ page }) =>
   await field.fill('   '); // nothing: the old name stays
   await field.press('Enter');
   await expect(field).toHaveCount(0);
+  await expect(page.locator('#planTitle')).toHaveText('Leg day');
+  await page.getByRole('button', { name: 'Leg day: tap to change the name' }).click();
+  await field.fill('   '); // the same with a tap beside it
+  await page.getByRole('heading', { name: 'machines, in order' }).click();
+  await expect(field).toHaveCount(0);
+  await expect(page.locator('#planTitle')).toHaveText('Leg day');
   expect(await page.locator('#planTitle').innerText()).toBe('Leg day');
 });
 

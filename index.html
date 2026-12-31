@@ -5504,8 +5504,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     show(next) {
       const target = this.targetFor(next);
       this.sheet.cancel();
-      if (this.current.view === 'notebook' && target.view !== 'notebook') {
-        this.notebookScrollY = window.scrollY;
+      if (this.current.view === 'notebook') {
+        this.notebookScrollY = window.scrollY; // also when it stays: a tap on its own tab moves nothing
         this.screens.stats.goToThisMonth();
       }
       this.current = target;

@@ -1,6 +1,6 @@
 /** The picker wheels: besides the arrow keys, tap an item, or drag the wheel with the mouse or a finger. */
 import { test, expect, RULES } from './fixtures.js';
-import { finger, openApp, pick, sheet, stillness } from './app.js';
+import { actionButton, backTo, finger, openApp, openMachines, pick, sheet, stillness } from './app.js';
 
 const reps = (page) => page.getByRole('spinbutton', { name: 'Reps', exact: true });
 const item = (page, text) => reps(page).locator('.wheel-item').filter({ hasText: new RegExp(`^${text}$`) });
@@ -64,6 +64,21 @@ test('names stand on the left of their wheel, under each other; numbers in the m
   expect(new Set(names.map(({ middle }) => middle)).size).toBeGreaterThan(1); // some names are longer than others…
   expect(Math.max(...names.map(({ start }) => start))).toBeLessThan(24); // …and all start on the left
   for (const { middle, wheel } of await places('Reps')) expect(Math.abs(middle - wheel)).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Escape');
+
+  await openMachines(page);
+  for (const name of ['A', 'A much longer name']) {
+    await page.getByRole('button', { name: 'tap here to add a plan' }).click();
+    await page.getByRole('textbox', { name: 'Name of the plan' }).fill(name);
+    await actionButton(page).click();
+    await backTo(page, 'machines');
+  }
+  await backTo(page, 'notebook');
+  await page.getByRole('button', { name: 'Start a new date' }).click();
+  await stillness(page);
+  const plans = await places('Plan');
+  expect(plans.length).toBe(3);
+  expect(Math.max(...plans.map(({ start }) => start))).toBeLessThan(24);
 });
 
 test.describe('with a mouse', () => {
@@ -111,16 +126,6 @@ test.describe('with a mouse', () => {
     await page.mouse.up();
     await page.waitForTimeout(500);
     await expect(page.getByRole('spinbutton', { name: 'Weight in kg', exact: true })).toHaveAttribute('aria-valuetext', '27.5');
-  });
-
-  test('a press on the edge of a wheel that lets go on the one next to it is for neither', async ({ page }) => {
-    const { x, y, height } = await reps(page).boundingBox();
-    await page.mouse.move(x - 1, y + height / 2 + 36); // the last pixel of the kg wheel, on the item under the picked one
-    await page.mouse.down();
-    await page.mouse.move(x + 1, y + height / 2 + 36);
-    await page.mouse.up();
-    await page.waitForTimeout(300);
-    await expect(page.locator('#rowNext .nums')).toHaveText('20 × 12 × 1');
   });
 
   test('a press without a drag changes nothing', async ({ page }) => {

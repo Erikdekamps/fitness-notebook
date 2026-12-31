@@ -189,6 +189,29 @@ test('while the machine wheel turns, the line in pencil has the numbers of that 
   await expect(page.locator('#rowNext .row-content')).toHaveClass('row-content is-pencil');
 });
 
+test('a wheel that still turns when the panel closes writes nothing any more', RULES, async ({ page }) => {
+  await startWith(page, LEG_DAY);
+  await openApp(page);
+  await addButton(page).click();
+  await wheel(page, 'Machine').evaluate((el) => { // both at once: no wheel has settled in between
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  });
+  await expect(sheet(page)).not.toHaveClass(/is-open/);
+  await page.waitForTimeout(400);
+  await expect(page.locator('#rowNext')).toHaveText('tap to add a line');
+});
+
+test('a double tap on Log writes one line', async ({ page }) => {
+  await startWith(page, LEG_DAY);
+  await openApp(page);
+  await addButton(page).click();
+  await ownLine(page).fill('done');
+  await actionButton(page).dblclick(); // the panel is still sliding away at the second tap
+  await expect(sheet(page)).not.toHaveClass(/is-open/);
+  expect(await lastDay(page)).toEqual(['Leg press', 'Bike 15 min', 'done']);
+});
+
 test('back to the numbers a line had: it stands there in pen again, as it was', async ({ page }) => {
   await startWith(page, LEG_DAY);
   await openApp(page);
@@ -215,6 +238,18 @@ test('change an older line: the wheels have its own numbers, not those of the la
   await page.locator('#lines .row--machine').first().click();
   await expectWheel(page, 'Weight in kg', '70');
   await expectWheel(page, 'Reps', '9');
+  await page.keyboard.press('Escape');
+
+  // The mark of the line while you change it: compared with the time before, not with itself.
+  const last = page.locator('#lines .row--machine').last();
+  await expect(last.getByRole('img')).toHaveAttribute('aria-label', 'heavier than last time');
+  await last.click();
+  await pick(page, 'Weight in kg', '85');
+  await expect(last.getByRole('img')).toHaveAttribute('aria-label', 'heavier than last time');
+  await pick(page, 'Weight in kg', '70');
+  await expect(last.getByRole('img')).toHaveAttribute('aria-label', 'same weight, 1 time in a row');
+  await pick(page, 'Weight in kg', '65');
+  await expect(last.getByRole('img')).toHaveAttribute('aria-label', 'lighter than last time');
 });
 
 test('while you type the wheels fold away; clear the field and they come back as they were', async ({ page }) => {
@@ -626,6 +661,7 @@ test('from a very heavy machine to a class: that wheel has far fewer numbers', R
     { id: 'c', type: 'text', text: 'French Polynesia #3' },
     { id: 'a', type: 'machine', machineId: 'm-leg-press', name: 'Leg press', weight: 300, sets: 1, reps: 5 },
   ] });
+  await page.addInitScript(() => localStorage.setItem('fitness-notebook.prefs.v1', JSON.stringify({ kgStep: 0.5 }))); // 601 numbers on the kg wheel
   await openApp(page);
   await addButton(page).click();
   await expectWheel(page, 'Weight in kg', '300');

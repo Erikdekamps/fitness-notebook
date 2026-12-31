@@ -6,7 +6,7 @@ import { test, expect, RULES } from './fixtures.js';
 import { actionButton, bringBack, openApp, openMachine, openMachineById, openMachines, openSettings, openTab, otherButton, pick, row, sheet, startWith } from './app.js';
 
 const NOTEBOOK = {
-  machines: [{ id: 'm-leg-press', name: 'Leg press' }, { id: 'm-leg-curl', name: 'Leg curl' }, { id: 'own', name: 'Slee op kunstgras' }],
+  machines: [{ id: 'm-leg-press', name: 'Leg press' }, { id: 'm-leg-curl', name: 'Leg curl' }, { id: 'own', name: 'Slee op kunstgras' }, { id: 'own-2', name: 'Touwklimmen' }],
   plans: [{ id: 'p', name: 'Leg day', machineIds: ['m-leg-press', 'm-leg-curl'] }, { id: 'q', name: 'Rust', machineIds: [] }],
   lines: [
     { id: 'd1', type: 'date', date: '2025-11-10' },
@@ -72,7 +72,7 @@ test('plans and machines, a plan, an empty plan', RULES, async ({ page }) => {
     'plans', 'Leg day | 2 machines', 'Rust | 0 machines', 'tap here to add a plan',
     'muscle groups', 'chest | 14 machines', 'back | 26 machines', 'shoulders | 18 machines', 'biceps | 12 machines', 'triceps | 12 machines', 'forearms | 3 machines',
     'abs | 11 machines', 'glutes | 15 machines', 'quads | 20 machines', 'hamstrings | 11 machines', 'inner thighs | 2 machines', 'calves | 4 machines',
-    'your own machines', 'Slee op kunstgras', 'tap here to add a machine');
+    'your own machines', 'Slee op kunstgras', 'Touwklimmen', 'tap here to add a machine');
   await page.locator('#planList .row').first().click();
   await expectWords(page, '#plan', 'Leg day', 'machines, in order', 'Leg press', 'Leg curl', 'tap here to add a machine');
   await page.goBack();
@@ -117,12 +117,12 @@ test('a machine: of the list, of your own, and one never done', RULES, async ({ 
 
 test('a machine that is gone: its page still has your weights', RULES, async ({ page }) => {
   await openMachines(page);
-  await page.locator('#ownList .row').click();
+  await page.locator('#ownList .row').first().click();
   await expect(page.locator('#machineStatsTitle')).toHaveText('Slee op kunstgras');
   await page.goBack();
-  await page.locator('#ownList .row').focus();
+  await page.locator('#ownList .row').first().focus();
   await page.keyboard.press('Delete');
-  await expect(page.locator('#ownList .row')).toHaveCount(0);
+  await expect(page.locator('#ownList .row')).toHaveCount(1);
   await page.goForward();
   await expectWords(page, '#machineStats', 'Machine', 'your weights', '40 kg | 37.5', '16/11', 'when the weight changed', '16/11 | ma | 40 kg');
 });
@@ -157,7 +157,7 @@ test('settings, and the panels for a copy', RULES, async ({ page }) => {
   await bringBack(page, 'text');
   await page.getByRole('textbox', { name: 'Text of a backup' }).fill(JSON.stringify({ app: 'fitness-notebook', version: 1, exportedAt: '2026-11-20T10:00:00.000Z', unit: 'kg', ...NOTEBOOK }));
   await actionButton(page).click();
-  await expectWords(page, '#sheet', 'Import a notebook', 'Pasted text', '9 lines, from 10/11/25 to 16/11', '3 machines', '2 plans',
+  await expectWords(page, '#sheet', 'Import a notebook', 'Pasted text', '9 lines, from 10/11/25 to 16/11', '4 machines', '2 plans',
     'This replaces the notebook and the machines on this phone.', 'Replace my notebook', 'Cancel');
   await otherButton(page).click();
   await expect(sheet(page)).not.toHaveClass(/is-open/);
