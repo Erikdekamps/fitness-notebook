@@ -12,10 +12,11 @@
 #   screens            does any screen look different from main? (tests/screens/)
 #   like main          does everything main's own tests promise still work, and do saved notebooks survive
 #                      the update, and going back? (tests/like-main/)
-#   checks             passes only when all of the above did. Branch protection requires this one, and the browsers.
+#   checks             passes only when all of the above did, and the checks themselves are the same as on main.
+#                      Branch protection requires this one, and the browsers.
 #
-# "screens" and "like main" fail on every difference. When it is on purpose, a label on the pull request says so;
-# on-purpose.yml then runs them again.
+# "screens" and "like main" fail on every difference, "checks" when a check changed. When it is on purpose, a label on
+# the pull request says so; on-purpose.yml then runs them again.
 #
 # The deploy (pages.yml) runs logic and browser once more on main, before anything goes live: two pull requests
 # can each be fine and still break something together.
@@ -374,11 +375,20 @@ jobs:
           exit 1
 
   # The one that counts. A skipped or cancelled job is no pass: GitHub would count a skipped check as green.
+  # It also asks what checks-changed.yml asks: are the checks themselves the same as on main? That one cannot be fooled,
+  # but GitHub does not wait for it before a merge. For this one it does.
   checks:
     if: ${{ always() }}
     needs: [logic, browser, page-bugs, screens, like-main]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # its files and its labels
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      LABEL: checks changed on purpose
     steps:
       - name: Did everything pass?
         env:
@@ -389,3 +399,26 @@ jobs:
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"'
           echo "$NEEDS" | jq -e --argjson skip "$MAY_SKIP" 'all(.[]; .result == "success" or ($skip and .result == "skipped"))' > /dev/null ||
             { echo "::error::Not everything passed: see the other checks."; exit 1; }
+
+      - name: Check out the pull request
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the pull request merged into main, and main itself
+
+      - name: Is it on purpose?
+        id: label
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: ./.github/actions/on-purpose
+        with:
+          label: ${{ env.LABEL }}
+
+      - name: Are the checks themselves the same as on main?
+        if: ${{ github.event_name == 'pull_request' && steps.label.outputs.approved == '' }}
+        run: |
+          # Main's own version of the question. Only the pull request that brings it finds a main without it.
+          git cat-file -e HEAD^1:.github/workflows/checks-changed.yml || exit 0
+          git checkout HEAD^1 -- tests/like-main/same-checks.js
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate | jq -s add > "$RUNNER_TEMP/files.json"
+          node tests/like-main/same-checks.js "$RUNNER_TEMP/files.json" ||
+            { echo "::error::This pull request changes the checks themselves. When that is on purpose, add the label '$LABEL'."; exit 1; }

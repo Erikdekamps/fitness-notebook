@@ -1,5 +1,5 @@
 # When a label says that a difference is on purpose (or is taken off again), the check that reads it runs once more,
-# and after it the job "checks" (test.yml). Everything else keeps the result it had.
+# and with it the job "checks" (test.yml). Everything else keeps the result it had.
 #
 # This is a workflow of its own, because Test must not start on a label: every label Dependabot puts on its pull
 # requests would then stop the tests that are running, and a run in which every job is skipped counts as green.
@@ -13,19 +13,20 @@ permissions:
   actions: write       # run a job again
   pull-requests: read
 
+# For each label by itself: GitHub lets only one run wait in a group, and drops the others.
 concurrency:
-  group: on-purpose-${{ github.event.pull_request.number }}
+  group: on-purpose-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
 
 jobs:
   again:
     name: look again
-    if: ${{ contains(fromJSON('["looks changed on purpose", "works differently on purpose"]'), github.event.label.name) }}
+    if: ${{ contains(fromJSON('["looks changed on purpose", "works differently on purpose", "checks changed on purpose"]'), github.event.label.name) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      JOB: ${{ github.event.label.name == 'looks changed on purpose' && 'screens' || 'like main' }}
+      JOB: ${{ fromJSON('{"looks changed on purpose":"screens", "works differently on purpose":"like main", "checks changed on purpose":"checks"}')[github.event.label.name] }}
     steps:
       - name: Run the check again
         run: |
@@ -35,8 +36,10 @@ jobs:
             echo "No tests ran for this commit yet: they will read the label themselves."
             exit 0
           fi
-          # GitHub only runs a job again when the whole run is done.
-          until [ "$(gh api "$api/runs/$run" --jq .status)" = completed ]; do sleep 15; done
-          job=$(gh api "$api/runs/$run/jobs?per_page=100" --jq ".jobs[] | select(.name == \"$JOB\") | .id")
-          gh api -X POST "$api/jobs/$job/rerun" --silent
+          # GitHub only runs a job again when the whole run is done. Two labels at once take turns.
+          while sleep 10; do
+            [ "$(gh api "$api/runs/$run" --jq .status)" = completed ] || continue
+            job=$(gh api "$api/runs/$run/jobs?per_page=100" --jq ".jobs[] | select(.name == \"$JOB\") | .id") || continue
+            gh api -X POST "$api/jobs/$job/rerun" --silent && break
+          done
           echo "Running \"$JOB\" again, in run $run."

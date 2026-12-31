@@ -123,7 +123,8 @@ Before you push: lint, types, `npm test`, and the spec files of what you touched
 ## What GitHub runs
 
 `test.yml`, on every pull request: `logic`, `browser` (chrome, safari, iphone), `page bugs` (eight parts), `screens`, `like main`.
-`checks` is green only when all of them are; the branch protection asks for `checks` and the three browsers by these names, so do not rename them.
+`checks` is green only when all of them are, and the checks themselves are the same as on `main`. The branch protection asks for
+`checks` and the three browsers by these names, so do not rename them.
 After a merge `pages.yml` runs the tests once more on `main`, publishes, and then opens the live site to see that it works.
 When that is red, the site stays as it was: fix it first.
 
@@ -133,7 +134,7 @@ When that is red, the site stays as it was: fix it first.
 | --- | --- | --- |
 | `screens` | Something looks different | *looks changed on purpose* |
 | `like main` | Something works differently, or `main` has more tests | *works differently on purpose* |
-| `same checks` | A file that decides what passes is different: a workflow, a limit, a list of known survivors | *checks changed on purpose* |
+| `same checks`, and `checks` with it | A file that decides what passes is different: a workflow, a limit, a list of known survivors | *checks changed on purpose* |
 
 So a new look, new behaviour or a new rule is red until the owner says yes. Tell them in the pull request what is different and why, in a
 few plain sentences, and which label is theirs to put on. A new push takes the labels off again: push first, then ask.

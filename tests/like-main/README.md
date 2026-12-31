@@ -29,3 +29,4 @@ a limit, a list of planted bugs that may live, fails the check `same checks` unt
 as Dependabot makes, is no change of a check.
 
 `.github/workflows/checks-changed.yml` runs it as it is on main, so a pull request cannot take it out for itself.
+The job `checks` asks it once more, because that is the one GitHub waits for before a merge.

@@ -1,58 +1,57 @@
-# TEMPORARY: goes again before the merge.
-# The checks decide what gets merged without anyone looking. So a pull request that changes the checks themselves,
-# and with them what "green" means, needs a yes: the label "checks changed on purpose".
-#
-# This runs the version on main (pull_request_target), so a pull request cannot take it out or change it for itself.
-# That is also why it never runs anything from the pull request: it only reads which files that changes.
-#
-# A new version of an action (Dependabot) is no change of a check: a "uses:" line may change.
-name: Checks changed (try-out)
+# TEMPORARY, goes before the merge. Runs what else only runs after a merge, or when the owner puts a label on:
+#   - the tests the way pages.yml calls them on main
+#   - on-purpose.yml, on a label that means nothing
+name: Try-out
 
 on:
+  push:
+    branches: [blind-merge-tests]
   pull_request:
-    types: [opened, reopened, synchronize, labeled, unlabeled]
+    types: [labeled]
 
 permissions:
   contents: read
-  pull-requests: write # the comment and the label
-  issues: write        # the comment (a pull request comment is an issue comment)
-
-concurrency:
-  group: checks-changed-try-out-${{ github.event.pull_request.number }}
 
 jobs:
-  same-checks:
-    name: same checks (try-out)
+  test:
+    if: ${{ github.event_name == 'push' }}
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    uses: ./.github/workflows/test.yml
+
+  after:
+    needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    steps:
+      - run: echo "The build would start now."
+
+  again:
+    name: look again (try-out)
+    if: ${{ contains(fromJSON('["try-out screens", "try-out checks"]'), github.event.label.name) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: write
+      pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
-      PR: ${{ github.event.pull_request.number }}
-      LABEL: checks changed on purpose
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      JOB: ${{ fromJSON('{"try-out screens":"screens", "try-out checks":"checks"}')[github.event.label.name] }}
     steps:
-      - name: Check out main
-        uses: actions/checkout@v7
-
-      - name: Is it on purpose?
-        id: label
-        uses: ./.github/actions/on-purpose
-        with:
-          label: ${{ env.LABEL }}
-
-      - name: Did the checks change?
-        id: changed
+      - name: Run the check again
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate | jq -s add > "$RUNNER_TEMP/files.json"
-          node tests/like-main/same-checks.js "$RUNNER_TEMP/files.json" "${{ steps.label.outputs.approved }}" > "$RUNNER_TEMP/comment.md" || echo "yes=true" >> "$GITHUB_OUTPUT"
-          cat "$RUNNER_TEMP/comment.md"
-
-      # Dependabot and a fork may not write here; they still get the red or green.
-      - name: Comment on the pull request
-        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
-        run: bash .github/comment.sh '<!-- checks-changed -->' "$RUNNER_TEMP/comment.md" ${{ steps.changed.outputs.yes != 'true' && 'only-update' || '' }}
-
-      - name: Fail when the checks changed and that is not on purpose
-        if: ${{ steps.changed.outputs.yes && steps.label.outputs.approved == '' }}
-        run: |
-          echo "::error::This pull request changes the checks themselves. When that is on purpose, add the label '$LABEL'."
-          exit 1
+          api="repos/$GITHUB_REPOSITORY/actions"
+          run=$(gh api "$api/workflows/test.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=1" --jq '.workflow_runs[0].id // empty')
+          if [ -z "$run" ]; then
+            echo "No tests ran for this commit yet: they will read the label themselves."
+            exit 0
+          fi
+          # GitHub only runs a job again when the whole run is done. Two labels at once take turns.
+          while sleep 10; do
+            [ "$(gh api "$api/runs/$run" --jq .status)" = completed ] || continue
+            job=$(gh api "$api/runs/$run/jobs?per_page=100" --jq ".jobs[] | select(.name == \"$JOB\") | .id") || continue
+            gh api -X POST "$api/jobs/$job/rerun" --silent && break
+          done
+          echo "Running \"$JOB\" again, in run $run."
