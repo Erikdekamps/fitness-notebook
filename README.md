@@ -20,7 +20,7 @@ npm run test:mutation        # plants bugs in the logic: do the unit tests notic
 npm run test:screens         # every screen next to the same one on main
 npm run test:like-main       # the tests of main on this version, and saved notebooks from one to the other
 npm run test:all             # all of the above
-npm run test:mutation:pages  # plants bugs in the code that draws the page: do the browser tests notice? takes hours
+npm run test:mutation:pages  # plants bugs in the code that draws the page: do the browser tests notice? takes an hour or more
 ```
 
 GitHub runs all of it on every pull request. **Green is safe to merge without looking:**

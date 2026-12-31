@@ -1,4 +1,5 @@
 /** Which bugs this machine tries, and with which browser tests. */
+import { keyOf } from './hints.js';
 
 const CLOSEST = 3; // so many tests that are about the code itself come first
 
@@ -30,29 +31,32 @@ export function tour(runs) {
 
 /**
  * The bugs to try, each with the tests that touch its code: { id, block, line, limit, tests: [[test id, project]] }.
- * The tests are in the order that finds a bug soonest. First the few that are closest to the code. Then a tour of the whole
- * app: a button that does nothing any more is a bug in code that every test runs, but only a test that uses the button
- * notices. Then the rest. In each group the desktop comes first: it is quicker.
+ * The tests are in the order that finds a bug soonest. First the one that noticed it the last time, and the few that are
+ * closest to the code. Then a tour of the whole app: a button that does nothing any more is a bug in code that every test
+ * runs, but only a test that uses the button notices. Then the rest. In each group the desktop comes first: it is quicker.
  *
- * `dry`: what each test ran in the dry round, { id, project, seen: { bug id: times } }. `limit`: how often the code of
- * the bug may run before it counts as a loop that never ends.
+ * `dry`: what each test ran in the dry round, { id, project, seen: { bug id: times } }. `hints`: see hints.js. `limit`: how
+ * often the code of the bug may run before it counts as a loop that never ends.
  */
-export function planFor(bugs, dry) {
+export function planFor(bugs, dry, hints) {
   const onPhone = (run) => Number(run.project !== 'desktop');
   const closest = [...dry].sort((a, b) => onPhone(a) - onPhone(b) || reach(a) - reach(b));
   const round = [...tour(dry.filter((run) => !onPhone(run))), ...tour(dry.filter(onPhone))];
-  return bugs.map(({ id, block, line }) => {
+  return bugs.map((bug) => {
+    const { id, block, line } = bug;
     const touching = (runs) => runs.filter((run) => run.seen[id]);
     const near = touching(closest);
-    const order = new Set([...near.slice(0, CLOSEST), ...touching(round), ...near]);
+    const lastTime = hints.get(keyOf(bug));
+    const hinted = near.filter((run) => lastTime && run.id === lastTime.by && run.project === lastTime.project);
+    const order = new Set([...hinted, ...near.slice(0, CLOSEST), ...touching(round), ...near]);
     const most = Math.max(0, ...near.map((run) => run.seen[id]));
     return { id, block, line, limit: most * 100 + 1000, tests: [...order].map((run) => [run.id, run.project]) };
   });
 }
 
 /**
- * The tests for a bug, once some bugs have been tried: the closest few still first, then the ones that noticed the most
- * bugs in the same block so far. What a test looks at, it looks at for the next bug there too.
+ * The tests for a bug: the first few of its plan, then the ones that noticed the most bugs in the same block, the last time
+ * and so far. What a test looks at, it looks at for the next bug there too.
  *
  * `results`: { block, noticed: { by: test id, project } or null } for each bug tried.
  */

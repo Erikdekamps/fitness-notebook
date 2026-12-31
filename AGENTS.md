@@ -85,7 +85,7 @@ People have months of training in their browser and no other copy.
 | `npm run test:e2e` | Everything in Chrome and Safari, desktop and phone | 15 min |
 | `npm run test:crap` | Complicated and badly tested functions; run `test:e2e` first | seconds |
 | `npm run test:mutation` | Bugs in the logic that no unit test notices | 5 min |
-| `npm run test:mutation:pages -- 3301 3405` | Bugs on these lines of `index.html` that no browser test notices. Names of blocks work too (`-- sheet wheel`). Without any: all of them, hours; leave that to GitHub | 10 min |
+| `npm run test:mutation:pages -- 3301 3405` | Bugs on these lines of `index.html` that no browser test notices. Names of blocks work too (`-- sheet wheel`). Without any: all of them, an hour or more; leave that to GitHub | 10 min |
 | `npm run test:screens` | Screens that look different from `main` | 3 min |
 | `npm run test:like-main` | Things that work differently from `main` | 5 min |
 
@@ -151,6 +151,8 @@ few plain sentences, and which label is theirs to put on. A new push takes the l
   A field in a panel that opens right after another panel does not get the focus in Safari: left like that, the keyboard then stays down.
 - **`touchEnd`** in Chrome's own protocol names the fingers that go, not the ones that stay. Two fingers close together are a pinch: the page gets `pointercancel`.
 - **A wheel settles 160 ms** after it stops, and one wheel can change another. `pick()` waits for that.
+- **`tests/mutation/pages/noticed-by.json`** remembers which test noticed which planted bug, and that one goes first: `page bugs` takes ten
+  minutes instead of fifty. It writes itself when you run `test:mutation:pages`; commit it along. An old one makes the check slower, never wrong.
 - **Tests that read the code of `index.html`** as text cannot run on the copy with planted bugs. They belong in `tests/unit/page.test.js`.
 - **Going back takes a moment**, and two screens can have a button with the same name ("tap here to add a machine"). Wait until the new screen is there, as `backTo()` does.
 - **A test that fails only on GitHub:** the log names its slowest steps. Run it here with `--repeat-each=50 --workers=4`; most often it does not wait for something.

@@ -29,7 +29,10 @@ const CHECKS = [
 /** A new version of a tool in package.json, or of an action in a workflow: what Dependabot changes. It changes no check. */
 const NEW_VERSION = /^\s*("[\w@/.-]+": "\^?\d+\.\d+\.\d+",?|(- )?uses: [\w./-]+@[\w.]+)$/;
 
-const isCheck = (name) => !name.endsWith('.md') && CHECKS.some((pattern) => pattern.test(name));
+/** Which test to try first: that makes a check quicker, never weaker (tests/mutation/pages/hints.js). */
+const HINTS = 'tests/mutation/pages/noticed-by.json';
+
+const isCheck = (name) => !name.endsWith('.md') && name !== HINTS && CHECKS.some((pattern) => pattern.test(name));
 
 /** The lines a change takes out or puts in, or null when GitHub does not show them (too many). */
 function changedLines(patch) {

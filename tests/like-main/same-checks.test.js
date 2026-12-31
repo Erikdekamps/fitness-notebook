@@ -12,6 +12,7 @@ test('the app, its tests, its texts and pictures may change', () => {
     file('tests/unit/notebook.test.js', '-a\n+b'), file('tests/e2e/plans.spec.js', '-a\n+b'), file('tests/e2e/app.js', '-a\n+b'),
     file('tests/e2e/old-notebooks/2027-01-01.json', '+{}', { status: 'added' }),
     file('tests/screens/screens.spec.js', '-a\n+b'), file('tests/screens/README.md', '-a\n+b'),
+    file('tests/mutation/pages/noticed-by.json', '-a\n+b'), // only which test goes first
     file('package-lock.json', '-a\n+b'),
   ), []);
 });

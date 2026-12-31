@@ -241,6 +241,12 @@
   },
   {
     "block": "wheel",
+    "code": "this.styleAround(first, last, position, index); if («index !== this.current») this.pick(index, silent);",
+    "becomes": "true",
+    "reason": "It says once more what it says already."
+  },
+  {
+    "block": "wheel",
     "code": "const item = under && /** @type {HTMLElement} */ (under.closest('.wheel-item')); return «item && el.contains(item)» ? item : null;",
     "becomes": "true",
     "reason": "Between two wheels is more room than a tap may tremble."
@@ -364,6 +370,18 @@
     "code": "const field = document.activeElement; if (field === this.areaField || field === this.textField) field.scrollIntoView(«{ block: 'nearest' }»);",
     "becomes": "{}",
     "reason": "The field is in view either way, only higher up."
+  },
+  {
+    "block": "sheet",
+    "code": "const targets = { wheel: wheels.map((wheel) => wheel.el)[0], text: this.textField, area: this.areaField, action: this.action }; targets[first].focus(«{ preventScroll: true }»);",
+    "becomes": "{}",
+    "reason": "The panel is fixed to the screen, so Chrome has nothing to scroll to. This is for a browser that moves the page all the same."
+  },
+  {
+    "block": "sheet",
+    "code": "const targets = { wheel: wheels.map((wheel) => wheel.el)[0], text: this.textField, area: this.areaField, action: this.action }; targets[first].focus({ preventScroll: «true» });",
+    "becomes": "false",
+    "reason": "The panel is fixed to the screen, so Chrome has nothing to scroll to. This is for a browser that moves the page all the same."
   },
   {
     "block": "sheet",

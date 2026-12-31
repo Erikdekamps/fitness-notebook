@@ -19,8 +19,8 @@ const plan = JSON.parse(readFileSync(`${DIR}plan.json`, 'utf8'));
 const DONE = `${DIR}bugs/`;
 mkdirSync(DONE, { recursive: true });
 
-/** What came out for the bugs tried so far, also by the other workers: file name → { id, block, noticed }. */
-const results = new Map();
+/** What came out for the bugs tried so far, also by the other workers: file name → { id, block, noticed }. And the last time. */
+const results = new Map(JSON.parse(readFileSync(`${DIR}last-time.json`, 'utf8')).map((result, i) => [i, result]));
 function resultsSoFar() {
   for (const file of readdirSync(DONE)) {
     if (file.endsWith('.json') && !results.has(file)) results.set(file, JSON.parse(readFileSync(DONE + file, 'utf8')));

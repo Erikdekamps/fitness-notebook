@@ -8,7 +8,8 @@
  *
  * 1. instrument.js plants every bug in a copy of the app, each one switched off.
  * 2. The dry round runs every browser test (Chrome, desktop and phone) once, to learn which test runs which code.
- * 3. The bugs round switches on one bug at a time and runs the tests that touch it, until one fails: the likeliest first.
+ * 3. The bugs round switches on one bug at a time and runs the tests that touch it, until one fails: the likeliest first,
+ *    and before all of them the one that noticed it the last time (hints.js).
  * 4. A bug that no test noticed fails the check, unless it is in known-survivors.json: the ones that make no
  *    difference anyone could see, each with the reason. A bug is known by its block, its line of code (and the one
  *    before it) with the changed part between « and », and what that becomes; never by the number of the line,
@@ -18,6 +19,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { keyOf, readHints, update, writeHints } from './hints.js';
 import { instrument } from './instrument.js';
 import { DIR, ROOT } from './paths.js';
 import { planFor, shard } from './plan.js';
@@ -51,8 +53,10 @@ async function main() {
     console.log('\nFAIL: a browser test fails without any bug planted. Fix that first (npm run test:e2e).');
     return 1;
   }
-  const plan = planFor(bugs, readAll('dry'));
+  const hints = readHints();
+  const plan = planFor(bugs, readAll('dry'), hints);
   writeFileSync(`${DIR}plan.json`, JSON.stringify(plan.filter((bug) => bug.tests.length)));
+  writeFileSync(`${DIR}last-time.json`, JSON.stringify(planted.map((bug) => ({ block: bug.block, noticed: hints.get(keyOf(bug)) }))));
 
   console.log('\nOne bug at a time:');
   if (playwright('bugs') !== 0) {
@@ -60,7 +64,8 @@ async function main() {
     return 1;
   }
 
-  const noticed = new Set(readAll('bugs').filter((bug) => bug.noticed).map((bug) => bug.id));
+  const noticed = new Map(readAll('bugs').filter((bug) => bug.noticed).map((bug) => [bug.id, bug.noticed]));
+  writeHints(update(hints, planted, noticed));
   const tests = new Map(plan.map((bug) => [bug.id, bug.tests.length]));
   const survivors = bugs.filter((bug) => !noticed.has(bug.id)).map((bug) => ({ ...bug, tests: tests.get(bug.id) }));
   writeFileSync(`${DIR}survivors.json`, JSON.stringify(survivors, null, 1));
