@@ -96,6 +96,9 @@ test('the name of a plan: the cursor starts after it, Escape keeps the old one',
   const field = page.locator('#planTitle').getByRole('textbox', { name: 'Name of the plan' });
   await name.click();
   await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute('enterkeyhint', 'done');
+  await expect(field).toHaveAttribute('autocapitalize', 'sentences');
+  await expect(field).toHaveAttribute('autocomplete', 'off');
   expect(await field.evaluate((el) => { const { selectionStart, selectionEnd } = /** @type {HTMLInputElement} */ (el); return [selectionStart, selectionEnd]; })).toEqual([7, 7]);
   await page.keyboard.type(' 2');
   await page.keyboard.press('Escape');

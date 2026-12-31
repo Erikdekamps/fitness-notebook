@@ -70,6 +70,30 @@ test('large text: the chart of a machine stands on the wider lines', async ({ pa
   expect(chart.height % 52).toBe(0);
 });
 
+test('of each setting one choice is circled, never two and never none', RULES, async ({ page }) => {
+  const circled = (group) => page.getByRole('radiogroup', { name: group }).getByRole('radio', { checked: true });
+  for (const [group, choices] of Object.entries({ 'Text size': ['Large', 'Small', 'Normal'], 'Steps on the kg wheel': ['0.5 kg', '2.5 kg'] })) {
+    await expect(circled(group)).toHaveCount(1);
+    for (const choice of choices) {
+      await page.getByRole('radiogroup', { name: group }).getByRole('radio', { name: choice }).click();
+      await expect(circled(group)).toHaveCount(1);
+      await expect(circled(group)).toHaveAttribute('aria-label', choice);
+    }
+  }
+});
+
+test('the longest rest is 10:00: then there is no more, only less', RULES, async ({ page }) => {
+  const less = page.getByRole('button', { name: '15 seconds less' });
+  const more = page.getByRole('button', { name: '15 seconds more' });
+  for (let i = 0; i < 34; i++) await more.click();
+  await expect(page.locator('#restTimeValue')).toHaveText('10:00');
+  await expect(more).toBeDisabled();
+  await expect(less).toBeEnabled();
+  await less.click();
+  await expect(page.locator('#restTimeValue')).toHaveText('9:45');
+  await expect(more).toBeEnabled();
+});
+
 test('bring a copy back: from a file you saved, or from its text', async ({ page }) => {
   expect(await bringBack(page, 'file')).toBeTruthy(); // the file picker opened
   await expect(sheet(page)).not.toHaveClass(/is-open/);

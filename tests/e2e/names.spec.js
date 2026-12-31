@@ -138,6 +138,21 @@ for (const size of ['small', 'normal', 'large']) {
   });
 }
 
+test('a very long word that you are still typing runs on to the next line too', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openApp(page);
+  await page.getByRole('button', { name: 'tap to add a line' }).click();
+  await page.getByRole('textbox', { name: 'Write your own line' }).fill(ONE_WORD + ONE_WORD);
+  await expect(page.locator('#rowNext')).toHaveText(ONE_WORD + ONE_WORD);
+  const { inside, lines } = await page.locator('#rowNext .row-content').evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return { inside: range.getBoundingClientRect().right <= window.innerWidth - 20, lines: Math.round(el.getBoundingClientRect().height / 44) };
+  });
+  expect(inside).toBe(true);
+  expect(lines).toBeGreaterThan(1);
+});
+
 test('a name that is too long for the wheel gets smaller letters there; the others keep their size', async ({ page }) => {
   await startWith(page, { ...LONG_NOTEBOOK, machines: [...LONG_NOTEBOOK.machines, { id: 's', name: 'Slee' }] });
   await openApp(page);

@@ -1,18 +1,52 @@
 /** Which bugs this machine tries, and with which browser tests. */
 
+const CLOSEST = 5; // so many tests that are about the code itself come first
+
+/** How many bugs' places a test ran: the fewer, the more it is about just that code. */
+const reach = (run) => Object.keys(run.seen).length;
+
+/**
+ * Tests that together run everything all of them run, as few as possible: each next one is the one that adds the most
+ * to those before it.
+ */
+export function tour(runs) {
+  const left = new Set(runs.flatMap((run) => Object.keys(run.seen)));
+  const waiting = new Set(runs);
+  const picked = [];
+  while (left.size) {
+    let best = null;
+    let most = 0;
+    for (const run of waiting) {
+      let adds = 0;
+      for (const id in run.seen) if (left.has(id)) adds++;
+      if (adds > most) [best, most] = [run, adds];
+    }
+    picked.push(best);
+    waiting.delete(best);
+    for (const id in best.seen) left.delete(id);
+  }
+  return picked;
+}
+
 /**
  * The bugs to try, each with the tests that touch its code: { id, block, line, limit, tests: [[test id, project]] }.
- * First the desktop, and there the test that touches the least other code: it is most likely the one about this code.
+ * The tests are in the order that finds a bug soonest. First the few that are closest to the code. Then a tour of the whole
+ * app: a button that does nothing any more is a bug in code that every test runs, but only a test that uses the button
+ * notices. Then the rest. In each group the desktop comes first: it is quicker.
+ *
  * `dry`: what each test ran in the dry round, { id, project, seen: { bug id: times } }. `limit`: how often the code of
  * the bug may run before it counts as a loop that never ends.
  */
 export function planFor(bugs, dry) {
-  const size = new Map(dry.map((run) => [run, Object.keys(run.seen).length]));
-  const order = (a, b) => Number(a.project !== 'desktop') - Number(b.project !== 'desktop') || size.get(a) - size.get(b);
+  const onPhone = (run) => Number(run.project !== 'desktop');
+  const closest = [...dry].sort((a, b) => onPhone(a) - onPhone(b) || reach(a) - reach(b));
+  const round = [...tour(dry.filter((run) => !onPhone(run))), ...tour(dry.filter(onPhone))];
   return bugs.map(({ id, block, line }) => {
-    const touching = dry.filter((run) => run.seen[id]).sort(order);
-    const most = Math.max(0, ...touching.map((run) => run.seen[id]));
-    return { id, block, line, limit: most * 100 + 1000, tests: touching.map((run) => [run.id, run.project]) };
+    const touching = (runs) => runs.filter((run) => run.seen[id]);
+    const near = touching(closest);
+    const order = new Set([...near.slice(0, CLOSEST), ...touching(round), ...near]);
+    const most = Math.max(0, ...near.map((run) => run.seen[id]));
+    return { id, block, line, limit: most * 100 + 1000, tests: [...order].map((run) => [run.id, run.project]) };
   });
 }
 

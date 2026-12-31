@@ -1,7 +1,7 @@
 /** The notebook is kept in the browser, and moves between browsers as a backup: a file, or pasted text. */
 import { readFileSync } from 'node:fs';
 import { test, expect, RULES } from './fixtures.js';
-import { EXAMPLE_LAST_DAY, actionButton, addLine, backTo, bringBack, lastDay, openApp, openSettings, otherButton, sheet, startDate } from './app.js';
+import { EXAMPLE_LAST_DAY, actionButton, addLine, backTo, bringBack, lastDay, openApp, openSettings, otherButton, sheet, showKeyboard, startDate } from './app.js';
 
 const MY_DAY = ['Bike 15 min', 'Fly'];
 
@@ -181,6 +181,26 @@ test('before it replaces anything it says what is in the copy', async ({ page })
   await expect(page.getByRole('button', { name: 'remove the example lines' })).toBeHidden(); // settings are drawn again: no examples any more
 });
 
+test('Undo after an import shows the old notebook at once, on the screen you are on', RULES, async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  await page.locator('#importFile').setInputFiles(fileOf(SMALL));
+  await actionButton(page).click();
+  const examples = page.getByRole('button', { name: 'remove the example lines' });
+  await expect(examples).toBeHidden();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(examples).toBeVisible();
+});
+
+test('the file picker closed without a file: nothing happens', RULES, async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  await page.locator('#importFile').setInputFiles([]);
+  await page.locator('#importFile').evaluate((input) => input.dispatchEvent(new Event('change')));
+  await expect(sheet(page)).not.toHaveClass(/is-open/);
+  await expect(page.locator('#toast')).toBeHidden();
+});
+
 test('the same file can be picked twice in a row', async ({ page }) => {
   await openApp(page);
   await openSettings(page);
@@ -230,6 +250,12 @@ test('a file that cannot be read: it says so', RULES, async ({ page }) => {
 });
 
 test('saving a copy leaves nothing behind on the page, and can be done again', RULES, async ({ page }) => {
+  await page.addInitScript(() => {
+    const files = /** @type {any} */ (window).files = { made: [], dropped: 0 };
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = (blob) => { files.made.push(/** @type {Blob} */ (blob).type); return createObjectURL.call(URL, blob); };
+    URL.revokeObjectURL = (url) => { files.dropped++; revokeObjectURL.call(URL, url); };
+  });
   await openApp(page);
   await openSettings(page);
   const elements = () => page.evaluate(() => document.body.children.length);
@@ -242,6 +268,8 @@ test('saving a copy leaves nothing behind on the page, and can be done again', R
     expect(new Date(JSON.parse(text).exportedAt).toISOString().slice(0, 10)).toBe('2026-11-23');
   }
   expect(await elements()).toBe(before);
+  await page.clock.fastForward(1500);
+  expect(await page.evaluate(() => /** @type {any} */ (window).files)).toEqual({ made: ['application/json', 'application/json'], dropped: 2 }); // a phone knows what kind of file it is
 });
 
 /* ---- Pasting without the keyboard ---- */
@@ -257,14 +285,16 @@ test('the panel to paste a copy in has a Paste from clipboard button, so no keyb
   await expect(page.getByRole('button', { name: 'Paste from clipboard' })).toBeVisible();
 });
 
-/** Acts as if an on-screen keyboard leaves only `height` px of the screen. */
-async function showKeyboard(page, height) {
-  await page.evaluate((h) => {
-    const viewport = /** @type {VisualViewport} */ (window.visualViewport);
-    Object.defineProperty(viewport, 'height', { configurable: true, get: () => h });
-    Object.defineProperty(viewport, 'offsetTop', { configurable: true, get: () => 0 });
-    viewport.dispatchEvent(new Event('resize'));
-  }, height);
+for (const [what, without] of Object.entries({
+  'no clipboard at all': () => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }),
+  'a clipboard a page cannot read': () => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText() {} } }),
+})) {
+  test(`a browser with ${what}: no button that could not work`, RULES, async ({ page }) => {
+    await page.addInitScript(without);
+    await openImportText(page);
+    await expect(page.getByRole('textbox', { name: 'Text of a backup' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Paste from clipboard' })).toBeHidden();
+  });
 }
 
 test('with the keyboard up, the field to paste in stays on the screen, above the keyboard', async ({ page }) => {

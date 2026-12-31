@@ -14,6 +14,8 @@ test('drag a little way left: Delete shows; tap it to remove the line', async ({
   await expect.poll(() => isOpen(page, 'Leg press')).toBe(true);
   await deleteButton(page, 'Leg press').click();
   await expect.poll(() => lastDay(page)).not.toContain('Leg press');
+  await row(page, 'Seated row').click(); // nothing is open any more: this is a tap like any other
+  await expect(sheet(page)).toHaveClass(/is-open/);
 });
 
 test('a short drag left snaps back and changes nothing', async ({ page, isMobile }) => {

@@ -131,3 +131,108 @@ test('a plan that was removed: going back to it shows plans and machines', RULES
   await expect(page.locator('#machines')).toBeVisible();
   expect(await showing(page)).toEqual(['machines']);
 });
+
+test('after a reload it opens on the notebook, and back works as before', async ({ page }) => {
+  await startWith(page, LONG_NOTEBOOK);
+  await openApp(page);
+  await openMachines(page);
+  await page.reload();
+  await expect(page.locator('#notebook')).toBeVisible();
+  await openTab(page, 'stats');
+  await page.goBack();
+  await expect(page.locator('#notebook')).toBeVisible();
+  expect(await showing(page)).toEqual(['notebook']);
+  expect(await page.evaluate(() => history.scrollRestoration)).toBe('manual'); // the app decides where a screen is, not the browser
+});
+
+test('turn the phone: the arrow back to today comes when today is out of sight now', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await startWith(page, LONG_NOTEBOOK);
+  await openApp(page);
+  const arrow = page.getByRole('button', { name: 'Back to today' });
+  await expect(arrow).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 300 });
+  await page.evaluate(() => window.scrollBy(0, -200));
+  await expect(arrow).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect(arrow).toBeHidden();
+});
+
+test('turn the phone while you type a name: the field and what you typed stay', RULES, async ({ page }) => {
+  await startWith(page, LONG_NOTEBOOK);
+  await openApp(page);
+  await openMachines(page);
+  await page.locator('#planList .row').click();
+  await page.getByRole('button', { name: 'Leg day: tap to change the name' }).click();
+  const field = page.locator('#planTitle').getByRole('textbox');
+  await field.fill('Leg day and');
+  await page.setViewportSize({ width: 800, height: 390 });
+  await page.waitForTimeout(200);
+  await expect(field).toHaveValue('Leg day and');
+  await expect(field).toBeFocused();
+});
+
+test('a tap on a heading, or beside a button, does nothing', RULES, async ({ page }) => {
+  await startWith(page, LONG_NOTEBOOK);
+  await openApp(page);
+  /** Taps the right end of an element, where there is nothing. */
+  const tapBeside = async (selector) => {
+    const { x, y, width, height } = await page.locator(selector).boundingBox();
+    await page.mouse.click(x + width - 30, y + height / 2);
+    await expect(sheet(page)).not.toHaveClass(/is-open/);
+  };
+  await openMachines(page);
+  await tapBeside('#addPlanRow');
+  await tapBeside('#addMachineRow');
+  await page.locator('#planList .row').click();
+  await tapBeside('#planAddRow');
+  await page.getByRole('heading', { name: 'machines, in order' }).click();
+  expect(await showing(page)).toEqual(['plan']);
+  await page.locator('#planMachines .row').click();
+  await page.getByRole('heading', { name: 'your weights' }).click();
+  expect(await showing(page)).toEqual(['machineStats']);
+  await page.locator('#machineStatsBody [data-group="quads"]').click();
+  await page.locator('#groupBody h2').first().click();
+  expect(await showing(page)).toEqual(['group']);
+  for (let i = 0; i < 3; i++) await page.goBack();
+  await openTab(page, 'stats');
+  await page.locator('.month-name').click();
+  expect(await showing(page)).toEqual(['stats']);
+});
+
+test.describe('the handwriting comes in late, as it does on a slow phone', () => {
+  /** Holds the font back until the test lets it go. Without it every line is wider or narrower, so the page has another height. */
+  async function holdFont(page) {
+    let letGo;
+    const wait = new Promise((resolve) => { letGo = resolve; });
+    await page.route('**/*.woff2*', async (route) => { await wait; await route.continue(); });
+    return letGo;
+  }
+  const text = 'a line that is just about as wide as the paper of a phone';
+  const WIDE = { lines: [{ id: 'd', type: 'date', date: '2026-11-20' }, ...Array.from({ length: 60 }, (_, i) => ({ id: `t${i}`, type: 'text', text: `${i} ${text}` }))] };
+  const atBottom = (page) => page.evaluate(() => Math.abs(document.documentElement.scrollHeight - window.innerHeight - window.scrollY) <= 1);
+
+  test('the notebook is at the bottom before it, and after it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    const letGo = await holdFont(page);
+    await startWith(page, WIDE);
+    await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => atBottom(page)).toBe(true);
+    letGo();
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => atBottom(page)).toBe(true);
+  });
+
+  test('when you are reading something else by then, the page does not jump', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    const letGo = await holdFont(page);
+    await startWith(page, WIDE);
+    await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => atBottom(page)).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, 100));
+    letGo();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(200);
+    expect(await scrollY(page)).toBeLessThan(300); // about where it was: lines above it may have become a little higher
+  });
+});

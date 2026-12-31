@@ -214,3 +214,52 @@ test.describe('the chart of a machine', () => {
     await expect(page.locator('#machineStatsBody h2')).toHaveCount(1);
   });
 });
+
+test.describe('what is written under the chart', () => {
+  /** A day on which the weight changed, `every` days apart, up to 9 November 2026: a little heavier each time. */
+  const changes = (count, every) => Object.fromEntries(Array.from({ length: count }, (_, i) =>
+    [new Date(Date.UTC(2026, 10, 9) - (count - 1 - i) * every * 864e5).toISOString().slice(0, 10), 50 + i * 2.5]));
+  const under = (page) => page.locator('#machineStatsBody .x-labels span').allTextContents();
+
+  async function openChart(page, days, width) {
+    await page.setViewportSize({ width, height: 800 });
+    await startWith(page, withDays(days));
+    await openApp(page);
+    await openMachineById(page, LEG_PRESS.id);
+  }
+
+  test('up to five changes: their dates; from the sixth on: the months', RULES, async ({ page }) => {
+    await openChart(page, changes(5, 30), 700);
+    expect(await under(page)).toEqual(['12/07', '11/08', '10/09', '10/10', '09/11']);
+  });
+
+  test('six changes with room enough: still the months, without the year when it is this one', RULES, async ({ page }) => {
+    await openChart(page, changes(6, 30), 700);
+    expect(await under(page)).toEqual(['jun', 'jul', 'aug', 'sep', 'okt', 'nov']);
+  });
+
+  test('dates that would be written over each other: the months instead', RULES, async ({ page }) => {
+    // Two changes right after each other, at the end of a long time at the same weight.
+    const days = { ...Object.fromEntries(Object.keys(changes(30, 7)).map((day) => [day, 50])), '2026-11-10': 52.5, '2026-11-11': 55 };
+    await openChart(page, days, 390);
+    const labels = await under(page);
+    expect(labels.length).toBeGreaterThan(2);
+    for (const label of labels) expect(label).toMatch(/^[a-z]{3}$/);
+  });
+
+  test('two years: the year stands only with the first month', RULES, async ({ page }) => {
+    await openChart(page, changes(24, 30), 700);
+    const labels = await under(page);
+    expect(labels[0]).toBe("dec '24");
+    expect(labels.length).toBeGreaterThan(6);
+    for (const label of labels.slice(1)) expect(label).toMatch(/^[a-z]{3}$/);
+  });
+});
+
+test('thirty is still tallied, one more is only a number', RULES, async ({ page }) => {
+  const weeks = (count) => Object.fromEntries(Array.from({ length: count }, (_, i) => [new Date(Date.UTC(2026, 10, 18) - (count - 1 - i) * 7 * 864e5).toISOString().slice(0, 10), 80]));
+  await startWith(page, withDays(weeks(30)));
+  await openApp(page);
+  await openTab(page, 'stats');
+  expect(await strokes(stat(page, 'weeks in a row'))).toBe(30);
+});

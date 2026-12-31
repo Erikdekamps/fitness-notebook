@@ -3,7 +3,7 @@ import { test as check } from 'node:test';
 import assert from 'node:assert/strict';
 import { collected, collectFile, Skipped, test } from './collector.js';
 import { blocksByLine, codeAt } from './instrument.js';
-import { planFor, shard } from './plan.js';
+import { planFor, shard, tour } from './plan.js';
 
 check('collector: every test by its file, describe blocks and title, with the hooks and skips that count for it', async () => {
   const [first, second, onPhone] = [() => {}, () => {}, () => true];
@@ -44,11 +44,20 @@ check('codeAt: the code of a bug on one line, however many it takes', () => {
   assert.equal(codeAt(PAGE, { start: { line: 5, column: 0 }, end: { line: 6, column: 5 } }), 'let x = 1; y()');
 });
 
-check('planFor: the tests that touch a bug, the desktop first, and there the one that touches the least', () => {
-  const run = (id, project, ...bugs) => ({ id, project, seen: Object.fromEntries(bugs.map((bug) => [bug, 2])) });
-  const dry = [run('wide', 'desktop', '1', '2', '3'), run('phone', 'iphone-chrome', '1'), run('near', 'desktop', '1'), run('else', 'desktop', '2')];
+/** What a test ran in the dry round. */
+const run = (id, project, ...bugs) => ({ id, project, seen: Object.fromEntries(bugs.map((bug) => [bug, 2])) });
+
+check('tour: as few tests as run everything, the one that adds the most first', () => {
+  const runs = [run('one', 'desktop', '1'), run('most', 'desktop', '1', '2', '3'), run('two', 'desktop', '2', '3'), run('other', 'desktop', '3', '4')];
+  assert.deepEqual(tour(runs).map((r) => r.id), ['most', 'other']);
+  assert.deepEqual(tour([]), []);
+});
+
+check('planFor: the closest tests, then a tour of the app, then the rest; the desktop before the phone', () => {
+  const near = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => run(id, 'desktop', '1'));
+  const dry = [run('phone', 'iphone-chrome', '1'), run('wide', 'desktop', '1', '2', '3'), ...near, run('else', 'desktop', '2')];
   const [one, two, nobody] = planFor([{ id: '1' }, { id: '2' }, { id: '9' }], dry);
-  assert.deepEqual(one.tests, [['near', 'desktop'], ['wide', 'desktop'], ['phone', 'iphone-chrome']]);
+  assert.deepEqual(one.tests.map(([id]) => id), ['a', 'b', 'c', 'd', 'e', 'wide', 'phone', 'f']);
   assert.deepEqual(two.tests, [['else', 'desktop'], ['wide', 'desktop']]);
   assert.equal(one.limit, 1200);
   assert.deepEqual(nobody.tests, []);

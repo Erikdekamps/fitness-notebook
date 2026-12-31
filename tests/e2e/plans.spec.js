@@ -221,6 +221,7 @@ test('a plan with every machine: there is nothing left to add, and it says so', 
   await page.getByRole('button', { name: 'tap here to add a machine' }).click();
   await actionButton(page).click(); // the last one
   await expect(sheet(page)).not.toHaveClass(/is-open/); // no panel for the next: there is none
+  await expect(page.locator('#toast')).toBeHidden(); // and no message: you did not ask for more
   await page.getByRole('button', { name: 'tap here to add a machine' }).click();
   await expect(page.getByText('Every machine is in this plan')).toBeVisible();
   await expect(sheet(page)).not.toHaveClass(/is-open/);

@@ -224,6 +224,19 @@ export async function bringBack(page, way) {
   return chooser;
 }
 
+/**
+ * Acts as if an on-screen keyboard leaves only `height` px of the screen. `offsetTop`: how far the browser pushed the page up
+ * to show the field, as Safari does.
+ */
+export async function showKeyboard(page, height, offsetTop = 0) {
+  await page.evaluate(([h, top]) => {
+    const viewport = /** @type {VisualViewport} */ (window.visualViewport);
+    Object.defineProperty(viewport, 'height', { configurable: true, get: () => h });
+    Object.defineProperty(viewport, 'offsetTop', { configurable: true, get: () => top });
+    viewport.dispatchEvent(new Event('resize'));
+  }, [height, offsetTop]);
+}
+
 /** Starts a new date (today), optionally from a plan. */
 export async function startDate(page, plan) {
   await page.getByRole('button', { name: 'Start a new date' }).click();

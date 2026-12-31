@@ -193,7 +193,94 @@ test('a finger straight up over a line scrolls; it is no swipe and no drag', asy
   expect(await lastDay(page)).toEqual(EXAMPLE_LAST_DAY);
 });
 
+test.describe('two fingers at once', () => {
+  test.skip(({ isMobile, browserName }) => !isMobile || browserName !== 'chromium', 'only Chromium gets real touch events');
+
+  /** Two fingers: `send(type, ...fingers)`, a finger being [number, x, y]. With touchEnd: the fingers that go. */
+  async function fingers(page) {
+    await startWith(page, THREE);
+    await openApp(page);
+    const cdp = await page.context().newCDPSession(page);
+    const middle = async (text) => { const { x, y, width, height } = await box(row(page, text)); return [x + width / 2, y + height / 2]; };
+    return {
+      send: (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) }),
+      middle,
+    };
+  }
+
+  test('only the finger that picked a line up moves it, and lets it go', async ({ page }) => {
+    const { send, middle } = await fingers(page);
+    const [x, low] = await middle('three');
+    const [, top] = await middle('one');
+    const line = row(page, 'three');
+    await send('touchStart', [1, x, low]);
+    await expect(line).toHaveClass(/is-moving/);
+
+    await send('touchStart', [1, x, low], [2, x, top]);
+    await page.waitForTimeout(HOLD_MS + 100);
+    await expect(page.locator('#lines .row.is-moving')).toHaveCount(1); // the second finger picks up nothing
+    await send('touchMove', [1, x, low], [2, x, top + 60]);
+    expect(await shift(line)).toBe(0);
+    await send('touchMove', [1, x, low - 50], [2, x, top + 60]);
+    expect(await shift(line)).toBe(-50);
+    await send('touchEnd', [2, x, top + 60]);
+    await expect(line).toHaveClass(/is-moving/);
+    await send('touchEnd', [1, x, low - 50]);
+    await expect.poll(() => lastDay(page)).toEqual(['one', 'three', 'two']);
+    await expect(sheet(page)).not.toHaveClass(/is-open/);
+  });
+
+  test('while one finger trembles, or goes, the other still picks up its line', async ({ page }) => {
+    const { send, middle } = await fingers(page);
+    const [x, low] = await middle('three');
+    const [, top] = await middle('one');
+    const line = row(page, 'three');
+    await send('touchStart', [1, x, top]);
+    await send('touchStart', [1, x, top], [2, x, low]);
+    await send('touchMove', [1, x, top + 1], [2, x, low]);
+    await send('touchEnd', [1, x, top + 1]);
+    await expect(line).toHaveClass(/is-moving/);
+    await send('touchEnd', [2, x, low]);
+    await expect(line).not.toHaveClass(/is-moving/);
+  });
+});
+
+test('a tap is only a tap: the line is not picked up after the finger is gone', RULES, async ({ page }) => {
+  await openApp(page);
+  await row(page, 'Leg press').click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(HOLD_MS + 200);
+  await expect(page.locator('.is-moving')).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveClass(/is-dragging/);
+});
+
+test('a phone that can buzz does so when it picks a line up', RULES, async ({ page }) => {
+  await page.addInitScript(() => {
+    const buzzes = /** @type {any} */ (window).buzzes = [];
+    navigator.vibrate = (ms) => { buzzes.push(ms); return true; };
+  });
+  await openApp(page);
+  await press(page, row(page, 'Leg press'));
+  await expect(row(page, 'Leg press')).toHaveClass(/is-moving/);
+  await page.mouse.up();
+  expect(await page.evaluate(() => /** @type {any} */ (window).buzzes)).toEqual([10]);
+});
+
 /* ---- Wheels ---- */
+
+test('a mouse wheel or trackpad turns a wheel; it stops on a number, and the line in pencil follows', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no mouse wheel');
+  await openApp(page);
+  await page.getByRole('button', { name: 'tap to add a line' }).click();
+  await stillness(page);
+  const reps = page.getByRole('spinbutton', { name: 'Reps', exact: true });
+  const { x, y, width, height } = await box(reps);
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.wheel(0, 110); // three numbers further, and a bit
+  await expect(reps).toHaveAttribute('aria-valuetext', '15');
+  await expect.poll(() => reps.evaluate((el) => el.scrollTop % 36)).toBe(0);
+  await expect(page.locator('#rowNext .nums')).toHaveText('20 × 15 × 1');
+});
 
 test('drag a wheel past its end: it stays on the last number', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a finger scrolls the wheel itself');

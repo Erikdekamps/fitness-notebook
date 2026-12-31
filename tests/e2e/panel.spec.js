@@ -1,6 +1,6 @@
 /** The panel at the bottom: what it is called, what has the focus, what folds away, and that you can always see the line you are on. */
 import { test, expect, RULES } from './fixtures.js';
-import { actionButton, addLine, bringBack, expectWheel, lastDay, openApp, openMachines, openSettings, openTab, otherButton, pick, row, sheet, startDate, startWith, stillness } from './app.js';
+import { actionButton, addLine, bringBack, expectWheel, lastDay, openApp, openMachines, openSettings, openTab, otherButton, pick, row, sheet, showKeyboard, startDate, startWith, stillness } from './app.js';
 
 const wheel = (page, name) => page.getByRole('spinbutton', { name, exact: true });
 const labels = (page) => page.locator('#sheetLabels span').allTextContents();
@@ -275,6 +275,9 @@ test('the line you change, add or start is always in sight above the panel', asy
   await expectInSight(page, row(page, 'Leg press'));
   await actionButton(page).click();
   await expectInSight(page, row(page, 'Leg press'));
+  await pick(page, 'Reps', '10'); // other reps: a line of its own, under it
+  await expectInSight(page, page.locator('#lines [data-preview]'));
+  await pick(page, 'Reps', '12');
   await otherButton(page).click();
   await expectInSight(page, row(page, 'Leg curl'));
   await expect(otherButton(page)).toBeHidden(); // nothing logged on it yet: no button to the next machine
@@ -292,6 +295,36 @@ test('a line that is in sight already does not move when its panel opens', async
   await stillness(page);
   await page.waitForTimeout(300); // a scroll would have started by now
   expect((await first.boundingBox()).y).toBe(before.y);
+});
+
+test('the space bar on a line opens its panel; the page does not scroll along', RULES, async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const first = page.locator('#lines .row--machine').first();
+  const before = await first.boundingBox();
+  await first.focus();
+  await page.keyboard.press(' ');
+  await expect(sheet(page)).toHaveClass(/is-open/);
+  await page.waitForTimeout(300);
+  expect((await first.boundingBox()).y).toBe(before.y);
+});
+
+test('in the day of a plan the page stays still from set to set, and to the next machine', async ({ page }) => {
+  await startWith(page, { ...LEG_DAY, lines: [...LEG_DAY.lines, ...Array.from({ length: 30 }, (_, i) => ({ id: `t${i}`, type: 'text', text: `line ${i}` }))] });
+  await openApp(page);
+  await startDate(page, 'Leg day');
+  await actionButton(page).click(); // the first set: the panel gets a second button, and is higher from now on
+  await expect(otherButton(page)).toBeVisible();
+  await stillness(page);
+  await page.waitForTimeout(500); // the page has scrolled to where it stays
+  await page.evaluate(() => {
+    const places = /** @type {any} */ (window).places = new Set([Math.round(window.scrollY)]);
+    window.addEventListener('scroll', () => places.add(Math.round(window.scrollY)));
+  });
+  await actionButton(page).click();
+  await expect(actionButton(page)).toHaveText('Log set 3');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => /** @type {any} */ (window).places.size)).toBe(1); // it never moved, not even back and forth
 });
 
 test('when the panel closes, the room it needed is given back', async ({ page }) => {
@@ -333,7 +366,85 @@ for (const [what, size] of Object.entries({ 'a phone held sideways': { width: 75
   });
 }
 
+test('with the keyboard up the panel stands on it, also when the browser pushed the page up', RULES, async ({ page }) => {
+  await openApp(page);
+  await openMachines(page);
+  await page.getByRole('button', { name: 'tap here to add a plan' }).click();
+  await stillness(page);
+  const bottom = async () => { const { y, height } = await sheet(page).boundingBox(); return Math.round(y + height); };
+  const screen = await page.evaluate(() => window.innerHeight);
+  expect(await bottom()).toBe(screen);
+  await showKeyboard(page, 300);
+  expect(await bottom()).toBe(300);
+  await showKeyboard(page, 300, 60); // the room that is left starts 60 px lower
+  expect(await bottom()).toBe(360);
+  await showKeyboard(page, screen); // and down again
+  expect(await bottom()).toBe(screen);
+});
+
+test('with hardly any room the field you type in is the part that shows', RULES, async ({ page }) => {
+  await openApp(page);
+  await openMachines(page);
+  await page.getByRole('button', { name: 'tap here to add a plan' }).click();
+  await stillness(page);
+  await sheet(page).evaluate((el) => { el.style.maxHeight = '70px'; el.scrollTop = 1000; }); // scrolled down to the button
+  await showKeyboard(page, 70);
+  const field = await page.getByRole('textbox', { name: 'Name of the plan' }).boundingBox();
+  expect(field.y).toBeGreaterThanOrEqual(0);
+  expect(field.y + field.height).toBeLessThanOrEqual(70);
+});
+
 /* ---- Lines with something special ---- */
+
+test('a wheel can start on any number: the first, the second, the last', RULES, async ({ page }) => {
+  await startWith(page, { ...LEG_DAY, lines: [1, 2, 50].map((reps, i) => ({ id: `r${reps}`, type: 'machine', machineId: LEG_DAY.machines[i].id, name: LEG_DAY.machines[i].name, weight: i * 2.5, sets: 1, reps })) });
+  await openApp(page);
+  for (const [i, [name, kg, reps]] of [['Leg press', '0', '1'], ['Leg curl', '2.5', '2'], ['Abdominal', '5', '50']].entries()) {
+    await page.locator('#lines .row').nth(i).click();
+    await expectWheel(page, 'Machine', name);
+    await expectWheel(page, 'Weight in kg', kg);
+    await expectWheel(page, 'Reps', reps);
+    await expect(wheel(page, 'Reps').locator('.is-current')).toHaveText(reps);
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('from a very heavy machine to a class: that wheel has far fewer numbers', RULES, async ({ page }) => {
+  await startWith(page, { ...LEG_DAY, lines: [
+    { id: 'd', type: 'date', date: '2026-11-20' },
+    { id: 'c', type: 'text', text: 'French Polynesia #3' },
+    { id: 'a', type: 'machine', machineId: 'm-leg-press', name: 'Leg press', weight: 300, sets: 1, reps: 5 },
+  ] });
+  await openApp(page);
+  await addButton(page).click();
+  await expectWheel(page, 'Weight in kg', '300');
+  await pick(page, 'Machine', 'French Polynesia');
+  await expectWheel(page, 'Class number', '4');
+  expect(await labels(page)).toEqual(['Cardio', 'class #', '']);
+  await pick(page, 'Class number', '6');
+  await expect(page.locator('#rowNext')).toHaveText('French Polynesia #6');
+  await pick(page, 'Machine', 'Treadmill');
+  expect(await labels(page)).toEqual(['Cardio', 'min', '']);
+  await pick(page, 'Machine', 'Leg press');
+  expect(await labels(page)).toEqual(['Machine', 'kg', 'reps']);
+  await expectWheel(page, 'Weight in kg', '300');
+});
+
+test('a line of your own in the day of a plan: in pencil under the set you just did, and then in pen', async ({ page }) => {
+  await startWith(page, LEG_DAY);
+  await openApp(page);
+  await startDate(page, 'Leg day');
+  await actionButton(page).click();
+  await expect(actionButton(page)).toHaveText('Log set 2');
+  await ownLine(page).fill('knee hurts a bit');
+  const preview = page.locator('#lines [data-preview]');
+  await expect(preview).toHaveText('knee hurts a bit');
+  await expect(preview.locator('.row-content')).toHaveClass(/is-pencil is-text/);
+  await expect(actionButton(page)).toHaveText('Log');
+  await actionButton(page).click();
+  await expect(sheet(page)).not.toHaveClass(/is-open/); // not a set: no next one
+  expect(await lastDay(page)).toEqual(['Leg press', 'knee hurts a bit', 'Leg curl', 'Abdominal']);
+});
 
 test('a machine that is gone can still be picked for its own old line, and keeps its name', async ({ page }) => {
   await startWith(page, { ...LEG_DAY, lines: [...LEG_DAY.lines, { id: 'c', type: 'machine', machineId: 'm-gone', name: 'Old rowing thing', weight: 31.25, sets: 2, reps: 9 }] });
