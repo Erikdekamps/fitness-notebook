@@ -1,27 +1,38 @@
 /**
- * The bugs round: one Playwright test for each planted bug. It runs the browser tests that touch the code of the bug,
- * the ones closest to it first, until one fails: that one noticed the bug. A bug no test notices is written down;
- * run.js says what to do with it.
+ * The bugs round: one Playwright test for each planted bug. It runs the browser tests that touch the code of the bug
+ * until one fails: that one noticed the bug. A bug no test notices is written down; run.js says what to do with it.
  */
 import { test, expect } from '@playwright/test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { TESTS } from './load-tests.js';
 import { DIR } from './paths.js';
+import { likeliestFirst } from './plan.js';
 import { runTest } from './run-test.js';
 
 const plan = JSON.parse(readFileSync(`${DIR}plan.json`, 'utf8'));
-mkdirSync(`${DIR}bugs`, { recursive: true });
+const DONE = `${DIR}bugs/`;
+mkdirSync(DONE, { recursive: true });
+
+/** What came out for the bugs tried so far, also by the other workers: file name → { id, block, noticed }. */
+const results = new Map();
+function resultsSoFar() {
+  for (const file of readdirSync(DONE)) {
+    if (file.endsWith('.json') && !results.has(file)) results.set(file, JSON.parse(readFileSync(DONE + file, 'utf8')));
+  }
+  return [...results.values()];
+}
 
 for (const { id: bug, block, line, limit, tests } of plan) {
   test(`${block}, line ${line}: mutant ${bug}`, async ({ browser, baseURL }, testInfo) => {
     let noticed = null;
-    for (const [id, project] of tests) {
+    for (const [id, project] of likeliestFirst(tests, block, resultsSoFar())) {
       const result = await runTest(TESTS.get(id), project, { browser, baseURL, testInfo, bug, limit });
       if (result.skipped || result.ok) continue;
       noticed = { by: id, project, error: result.error };
       break;
     }
-    writeFileSync(`${DIR}bugs/${bug}.json`, JSON.stringify({ id: bug, noticed }));
+    writeFileSync(`${DONE}${bug}.part`, JSON.stringify({ id: bug, block, noticed }));
+    renameSync(`${DONE}${bug}.part`, `${DONE}${bug}.json`); // whole at once, for the other workers read it
     expect(tests.length).toBeGreaterThan(0);
   });
 }

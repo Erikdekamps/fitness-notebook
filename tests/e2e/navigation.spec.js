@@ -61,6 +61,10 @@ test('after a line at the bottom the notebook is at the bottom, whatever you wer
   await expect(page.getByRole('button', { name: 'tap to add a line' })).toBeInViewport();
   await addLine(page, { text: 'Bike' });
   await expect(page.getByRole('button', { name: 'tap to add a line' })).toBeInViewport();
+  const toBottom = () => page.evaluate(() => Math.round(document.documentElement.scrollHeight - window.innerHeight - window.scrollY));
+  await expect.poll(toBottom).toBe(0);
+  await addLine(page, { machine: 'Leg press', kg: '80' });
+  await expect.poll(toBottom).toBe(0); // the very bottom
   // A line changed further up stays under your eyes.
   await page.evaluate(() => window.scrollTo(0, 0));
   await row(page, 'line 2').first().click();
@@ -80,6 +84,12 @@ test('the arrow back to today is there only when today is out of sight, and neve
   await openTab(page, 'settings');
   await expect(arrow).toBeHidden();
   await openTab(page, 'notebook');
+  await expect(arrow).toBeVisible();
+  await row(page, 'line 0').first().click();
+  await expect(sheet(page)).toHaveClass(/is-open/);
+  await page.evaluate(() => window.scrollBy(0, 30));
+  await expect(arrow).toBeHidden();
+  await page.keyboard.press('Escape');
   await expect(arrow).toBeVisible();
 });
 
@@ -145,6 +155,52 @@ test('after a reload it opens on the notebook, and back works as before', async 
   expect(await page.evaluate(() => history.scrollRestoration)).toBe('manual'); // the app decides where a screen is, not the browser
 });
 
+test('the notebook opens at the bottom at once; the arrow back to today glides there', async ({ page }) => {
+  await page.addInitScript(() => {
+    const places = /** @type {any} */ (window).places = new Set();
+    window.addEventListener('scroll', () => places.add(Math.round(window.scrollY)));
+  });
+  const places = () => page.evaluate(() => /** @type {any} */ (window).places.size);
+  await startWith(page, LONG_NOTEBOOK);
+  await openApp(page);
+  await page.waitForTimeout(500);
+  expect(await places()).toBeLessThanOrEqual(2); // the bottom, and once more when the handwriting is there
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const arrow = page.getByRole('button', { name: 'Back to today' });
+  await expect(arrow).toBeVisible();
+  const before = await places();
+  await arrow.click();
+  await expect(arrow).toBeHidden();
+  expect(await places()).toBeGreaterThan(before + 2);
+});
+
+test('press one thing and let go on the next: neither opens', RULES, async ({ page }) => {
+  await startWith(page, { ...LONG_NOTEBOOK, lines: [...LONG_NOTEBOOK.lines, { id: 'a', type: 'machine', machineId: 'm', name: 'Leg press', weight: 80, sets: 3, reps: 12 }, { id: 'b', type: 'machine', machineId: 'x', name: 'Own', weight: 80, sets: 3, reps: 12 }], machines: [...LONG_NOTEBOOK.machines, { id: 'x', name: 'Own' }] });
+  await openApp(page);
+  const middle = async (what) => { const { x, y, width, height } = await page.locator(what).first().boundingBox(); return /** @type {[number, number]} */ ([x + width / 2, y + height / 2]); };
+  const pressThenLetGoOn = async (from, to) => {
+    const before = await showing(page);
+    await page.mouse.move(...(await middle(from)));
+    await page.mouse.down();
+    await page.mouse.move(...(await middle(to)));
+    await page.mouse.up();
+    expect(await showing(page)).toEqual(before);
+    await expect(sheet(page)).not.toHaveClass(/is-open/);
+  };
+  await pressThenLetGoOn('[data-tab="machines"]', '[data-tab="stats"]');
+  await openTab(page, 'stats');
+  await pressThenLetGoOn('#statsBody [data-machine="m"]', '#statsBody [data-machine="x"]');
+  await openTab(page, 'settings');
+  await pressThenLetGoOn('[data-text-size="small"]', '[data-text-size="large"]');
+  await expect(page.locator('[data-text-size="normal"]')).toHaveAttribute('aria-checked', 'true');
+  await openMachines(page);
+  await pressThenLetGoOn('[data-group="chest"]', '[data-group="back"]');
+  await page.locator('#groupList [data-group="quads"]').click();
+  await pressThenLetGoOn('#groupBody [data-machine] >> nth=0', '#groupBody [data-machine] >> nth=1');
+  await page.locator('#groupBody [data-machine="m"]').click();
+  await pressThenLetGoOn('#machineStatsBody [data-group="quads"]', '#machineStatsBody [data-group="glutes"]');
+});
+
 test('turn the phone: the arrow back to today comes when today is out of sight now', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await startWith(page, LONG_NOTEBOOK);
@@ -177,6 +233,7 @@ test('a tap on a heading, or beside a button, does nothing', RULES, async ({ pag
   await openApp(page);
   /** Taps the right end of an element, where there is nothing. */
   const tapBeside = async (selector) => {
+    await page.locator(selector).scrollIntoViewIfNeeded();
     const { x, y, width, height } = await page.locator(selector).boundingBox();
     await page.mouse.click(x + width - 30, y + height / 2);
     await expect(sheet(page)).not.toHaveClass(/is-open/);
@@ -221,6 +278,18 @@ test.describe('the handwriting comes in late, as it does on a slow phone', () =>
     letGo();
     await page.evaluate(() => document.fonts.ready);
     await expect.poll(() => atBottom(page)).toBe(true);
+  });
+
+  test('when you are on another screen by then, that one stays at its top', RULES, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    const letGo = await holdFont(page);
+    await startWith(page, { lines: [{ id: 'd', type: 'date', date: '2026-11-20' }] }); // it fits the screen: both screens start at 0
+    await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await openMachines(page);
+    letGo();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(300);
+    expect(await scrollY(page)).toBe(0);
   });
 
   test('when you are reading something else by then, the page does not jump', async ({ page }) => {

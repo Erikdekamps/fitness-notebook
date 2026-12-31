@@ -3,7 +3,7 @@ import { test as check } from 'node:test';
 import assert from 'node:assert/strict';
 import { collected, collectFile, Skipped, test } from './collector.js';
 import { blocksByLine, codeAt } from './instrument.js';
-import { planFor, shard, tour } from './plan.js';
+import { likeliestFirst, planFor, shard, tour } from './plan.js';
 
 check('collector: every test by its file, describe blocks and title, with the hooks and skips that count for it', async () => {
   const [first, second, onPhone] = [() => {}, () => {}, () => true];
@@ -39,9 +39,11 @@ check('blocksByLine: the block each line is in, or none', () => {
   assert.deepEqual(blocksByLine(PAGE), [null, 'a', 'a', 'a', 'b', 'b', 'b', 'b', null]);
 });
 
-check('codeAt: the code of a bug on one line, however many it takes', () => {
-  assert.equal(codeAt(PAGE, { start: { line: 5, column: 4 }, end: { line: 5, column: 9 } }), 'x = 1');
-  assert.equal(codeAt(PAGE, { start: { line: 5, column: 0 }, end: { line: 6, column: 5 } }), 'let x = 1; y()');
+check('codeAt: the line of a bug and the one before it, with the changed part marked, however many lines it takes', () => {
+  const lines = ['  if (a &&', "      b === '') {", '    c();', '  }'];
+  assert.equal(codeAt(lines, { start: { line: 1, column: 12 }, end: { line: 1, column: 14 } }), "if (a && b === «''») {");
+  assert.equal(codeAt(lines, { start: { line: 0, column: 6 }, end: { line: 1, column: 14 } }), "if («a && b === ''») {");
+  assert.equal(codeAt(lines, { start: { line: 1, column: 16 }, end: { line: 3, column: 3 } }), "if (a && b === '') «{ c(); }»");
 });
 
 /** What a test ran in the dry round. */
@@ -57,10 +59,18 @@ check('planFor: the closest tests, then a tour of the app, then the rest; the de
   const near = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => run(id, 'desktop', '1'));
   const dry = [run('phone', 'iphone-chrome', '1'), run('wide', 'desktop', '1', '2', '3'), ...near, run('else', 'desktop', '2')];
   const [one, two, nobody] = planFor([{ id: '1' }, { id: '2' }, { id: '9' }], dry);
-  assert.deepEqual(one.tests.map(([id]) => id), ['a', 'b', 'c', 'd', 'e', 'wide', 'phone', 'f']);
+  assert.deepEqual(one.tests.map(([id]) => id), ['a', 'b', 'c', 'wide', 'phone', 'd', 'e', 'f']);
   assert.deepEqual(two.tests, [['else', 'desktop'], ['wide', 'desktop']]);
   assert.equal(one.limit, 1200);
   assert.deepEqual(nobody.tests, []);
+});
+
+check('likeliestFirst: the closest, then the ones that noticed the most in this block so far', () => {
+  const tests = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => [id, 'desktop']);
+  const by = (id, block, project = 'desktop') => ({ block, noticed: id && { by: id, project } });
+  const results = [by('f', 'sheet'), by('e', 'sheet'), by('f', 'sheet'), by('g', 'wheel'), by('g', 'wheel'), by('d', 'sheet', 'iphone-chrome'), by(null, 'sheet')];
+  assert.deepEqual(likeliestFirst(tests, 'sheet', results).map(([id]) => id), ['a', 'b', 'c', 'f', 'e', 'd', 'g']);
+  assert.deepEqual(likeliestFirst(tests, 'toast', results), tests);
 });
 
 check('shard: every bug in exactly one part', () => {

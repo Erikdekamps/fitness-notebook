@@ -155,6 +155,16 @@ test('the open tab is underlined, the others are not', RULES, async ({ page }) =
   expect(await underlined()).toEqual([false, false, true, false]);
 });
 
+test('every icon on every screen is drawn', RULES, async ({ page }) => {
+  await startWith(page, NOTEBOOK);
+  await openApp(page);
+  await onEveryScreen(page, async (screen) => {
+    const paths = await page.evaluate((id) => [...document.querySelectorAll(`#${id} svg path, #tabs svg path, #timerBtn svg path, #todayBtn svg path`)].map((path) => path.getAttribute('d')), screen);
+    expect(paths.length, screen).toBeGreaterThan(4);
+    expect(paths.filter((d) => !d || !/^M\S+ \S*\d/.test(d)), screen).toEqual([]); // each one starts somewhere and goes on
+  });
+});
+
 test('pen for what is written, pencil for what is not yet', async ({ page }) => {
   await startWith(page, NOTEBOOK);
   await openApp(page);

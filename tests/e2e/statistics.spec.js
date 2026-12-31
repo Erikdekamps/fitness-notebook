@@ -263,3 +263,29 @@ test('thirty is still tallied, one more is only a number', RULES, async ({ page 
   await openTab(page, 'stats');
   expect(await strokes(stat(page, 'weeks in a row'))).toBe(30);
 });
+
+test('the arrows to another month point where they go', RULES, async ({ page }) => {
+  await startWith(page, withDays({ '2026-09-14': 80 }));
+  await openApp(page);
+  await openTab(page, 'stats');
+  await page.getByRole('button', { name: 'Month before' }).click();
+  /** How far to the right the point of an arrow is, of 24 px. The head comes last, as a line from one end over the point to the other. */
+  const point = (name) => page.getByRole('button', { name }).locator('path').evaluate((path) => {
+    const [startX, , toPointX] = path.getAttribute('d').split('M').at(-1).match(/-?\d+/g).map(Number);
+    return startX + toPointX;
+  });
+  expect(await point('Month before')).toBeLessThan(8);
+  expect(await point('Month after')).toBeGreaterThan(16);
+});
+
+test('the line of the chart goes through every dot, and the dates stand under it', async ({ page }) => {
+  await startWith(page, withDays({ '2026-11-02': 75, '2026-11-09': 80, '2026-11-16': 77.5 }));
+  await openApp(page);
+  await openMachineById(page, LEG_PRESS.id);
+  const chart = page.locator('#machineStatsBody .chart');
+  const dots = await chart.locator('circle').evaluateAll((all) => all.map((dot) => `${dot.getAttribute('cx')} ${dot.getAttribute('cy')}`));
+  expect(dots).toHaveLength(3);
+  await expect(chart.locator('svg > path')).toHaveAttribute('d', `M${dots.join('L')}`);
+  const [box, dates] = await Promise.all([chart.boundingBox(), page.locator('#machineStatsBody .x-labels').boundingBox()]);
+  expect(Math.abs(dates.y - box.y - box.height)).toBeLessThanOrEqual(1);
+});

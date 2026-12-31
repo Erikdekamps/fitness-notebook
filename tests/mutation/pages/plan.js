@@ -1,6 +1,6 @@
 /** Which bugs this machine tries, and with which browser tests. */
 
-const CLOSEST = 5; // so many tests that are about the code itself come first
+const CLOSEST = 3; // so many tests that are about the code itself come first
 
 /** How many bugs' places a test ran: the fewer, the more it is about just that code. */
 const reach = (run) => Object.keys(run.seen).length;
@@ -48,6 +48,23 @@ export function planFor(bugs, dry) {
     const most = Math.max(0, ...near.map((run) => run.seen[id]));
     return { id, block, line, limit: most * 100 + 1000, tests: [...order].map((run) => [run.id, run.project]) };
   });
+}
+
+/**
+ * The tests for a bug, once some bugs have been tried: the closest few still first, then the ones that noticed the most
+ * bugs in the same block so far. What a test looks at, it looks at for the next bug there too.
+ *
+ * `results`: { block, noticed: { by: test id, project } or null } for each bug tried.
+ */
+export function likeliestFirst(tests, block, results) {
+  const noticed = new Map();
+  for (const result of results) {
+    if (result.block !== block || !result.noticed) continue;
+    const key = `${result.noticed.project} ${result.noticed.by}`;
+    noticed.set(key, (noticed.get(key) || 0) + 1);
+  }
+  const score = ([id, project]) => noticed.get(`${project} ${id}`) || 0;
+  return [...tests.slice(0, CLOSEST), ...tests.slice(CLOSEST).sort((a, b) => score(b) - score(a))];
 }
 
 /** One machine's part of a list: "2/8" is the second of eight. Every eighth, so each part is about as much work. */

@@ -1,6 +1,6 @@
 /** The picker wheels: besides the arrow keys, tap an item, or drag the wheel with the mouse or a finger. */
 import { test, expect } from './fixtures.js';
-import { finger, openApp, sheet, stillness } from './app.js';
+import { finger, openApp, pick, sheet, stillness } from './app.js';
 
 const reps = (page) => page.getByRole('spinbutton', { name: 'Reps', exact: true });
 const item = (page, text) => reps(page).locator('.wheel-item').filter({ hasText: new RegExp(`^${text}$`) });
@@ -95,6 +95,18 @@ test.describe('with a mouse', () => {
     await expect(reps(page)).toHaveAttribute('aria-valuetext', '14');
     await item(page, '15').click(); // the next tap is a tap again
     await expect(reps(page)).toHaveAttribute('aria-valuetext', '15');
+  });
+
+  test('the machine wheel turned a little and let go snaps back: the kg you picked stays', async ({ page }) => {
+    await pick(page, 'Weight in kg', '27.5');
+    const machine = await page.getByRole('spinbutton', { name: 'Machine', exact: true }).boundingBox();
+    const [x, y] = [machine.x + machine.width / 2, machine.y + machine.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 12, { steps: 3 });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    await expect(page.getByRole('spinbutton', { name: 'Weight in kg', exact: true })).toHaveAttribute('aria-valuetext', '27.5');
   });
 
   test('a press on the edge of a wheel that lets go on the one next to it is for neither', async ({ page }) => {

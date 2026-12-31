@@ -5,7 +5,8 @@
  * or a text left empty. A page switches one on with `window.__stryker__ = { activeMutant: '17' }` before it loads.
  * Only the blocks that draw the page get them; the logic blocks (data-testable) have their own mutation test.
  *
- * Writes reports/mutation-pages/app/ (the copy) and reports/mutation-pages/mutants.json (what each bug is).
+ * Writes reports/mutation-pages/app/ (the copy) and reports/mutation-pages/mutants.json (what each bug is:
+ * { id, block, line, code, becomes }).
  */
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Instrumenter } from '@stryker-mutator/instrumenter';
@@ -29,10 +30,17 @@ export function blocksByLine(lines) {
 
 const flat = (text) => text.replace(/\s+/g, ' ').trim();
 
-/** The code between two places in index.html, on one line. */
+/**
+ * The line of code a bug is planted in and the one before it, with what changes between « and »:
+ * `const row = this.rowFor(line); if («!row») return;`. That says which one it is, also when the same words are elsewhere,
+ * and does not change when the lines move. It is put on one line, however many it takes.
+ */
 export function codeAt(lines, { start, end }) {
-  if (start.line === end.line) return flat(lines[start.line].slice(start.column, end.column));
-  return flat([lines[start.line].slice(start.column), ...lines.slice(start.line + 1, end.line), lines[end.line].slice(0, end.column)].join('\n'));
+  const [first, last] = [lines[start.line], lines[end.line]];
+  const changed = start.line === end.line
+    ? first.slice(start.column, end.column)
+    : [first.slice(start.column), ...lines.slice(start.line + 1, end.line), last.slice(0, end.column)].join('\n');
+  return flat(`${lines[start.line - 1] ?? ''} ${first.slice(0, start.column)}«${changed}»${last.slice(end.column)}`);
 }
 
 export async function instrument() {
@@ -53,9 +61,8 @@ export async function instrument() {
       id: m.id,
       block: blockAt[m.location.start.line],
       line: m.location.start.line + 1,
-      mutator: m.mutatorName,
-      original: codeAt(lines, m.location),
-      replacement: flat(m.replacement),
+      code: codeAt(lines, m.location),
+      becomes: flat(m.replacement),
     }));
   writeFileSync(`${DIR}mutants.json`, JSON.stringify(list, null, 1));
   return list;

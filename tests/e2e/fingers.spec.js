@@ -12,6 +12,9 @@ const box = (locator) => locator.boundingBox();
 const shift = (locator) => locator.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
 const slid = (page, text) => row(page, text).locator('.row-content').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41);
 
+/** Whether a line slides to where it is, instead of being there at once. */
+const glides = (page, text) => row(page, text).locator('.row-content').evaluate((el) => el.classList.contains('is-animating'));
+
 /** Presses the mouse on a row, in its middle. Returns that place. */
 async function press(page, target, options) {
   const { x, y, width, height } = await box(target);
@@ -23,21 +26,26 @@ async function press(page, target, options) {
 
 /* ---- Swiping a line ---- */
 
-test('a line follows the finger; past half it is armed, back before it is not, and lets go of nothing', async ({ page }) => {
+test('a line follows the finger; past 55% it is armed, back before it is not, and lets go of nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 700 }); // 55% of it is 264 px
   await openApp(page);
   const line = row(page, 'Leg press');
-  const { width } = await box(line);
   const { x, y } = await press(page, line);
-  await page.mouse.move(x - 40, y, { steps: 4 });
+  await page.mouse.move(x - 7, y);
+  expect(await slid(page, 'Leg press')).toBe(0); // nobody holds quite still
+  await page.mouse.move(x - 40, y);
   expect(await slid(page, 'Leg press')).toBe(-40);
+  expect(await glides(page, 'Leg press')).toBe(false); // it is where the finger is, not on its way there
+  await page.mouse.move(x - 264, y);
   await expect(line).not.toHaveClass(/is-armed/);
-  await page.mouse.move(x - width * 0.6, y, { steps: 4 });
+  await page.mouse.move(x - 265, y);
   await expect(line).toHaveClass(/is-armed/); // let go now, and it is gone
   await page.mouse.move(x - 20, y, { steps: 4 });
   await expect(line).not.toHaveClass(/is-armed/);
   await page.mouse.move(x + 60, y, { steps: 4 });
   expect(await slid(page, 'Leg press')).toBe(0); // a line never goes to the right
   await page.mouse.up();
+  expect(await glides(page, 'Leg press')).toBe(true); // let go: it glides back
   await stillness(page);
   expect(await lastDay(page)).toEqual(EXAMPLE_LAST_DAY);
   await expect(sheet(page)).not.toHaveClass(/is-open/); // nor was it a tap
@@ -50,8 +58,53 @@ test('a swipe goes on when the finger leaves the line', async ({ page }) => {
   await page.mouse.move(x - 120, y - 90, { steps: 5 }); // over another line by now
   expect(await slid(page, 'Leg press')).toBe(-120);
   await page.mouse.up();
+  expect(await glides(page, 'Leg press')).toBe(true);
   await stillness(page);
   expect(await slid(page, 'Leg press')).toBe(-116); // open on Delete
+  expect((await box(row(page, 'Leg press').locator('.row-delete'))).width).toBe(96); // the whole button, up to where the ruled lines end
+});
+
+test('an open line goes on from where it is when you drag it again; let go near its place and it closes', async ({ page, isMobile }) => {
+  await openApp(page);
+  await swipe(page, row(page, 'Leg press'), -110, { touch: isMobile });
+  await expect.poll(() => slid(page, 'Leg press')).toBe(-116);
+  await stillness(page);
+  const { x, y, height } = await box(row(page, 'Leg press'));
+  await page.mouse.move(x + 60, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y + height / 2);
+  expect(await slid(page, 'Leg press')).toBe(-136);
+  await page.mouse.move(x + 150, y + height / 2);
+  expect(await slid(page, 'Leg press')).toBe(-26);
+  await page.mouse.up();
+  await expect.poll(() => slid(page, 'Leg press')).toBe(0);
+  await row(page, 'Seated row').click(); // nothing is open any more, so this is a tap like any other
+  await expect(sheet(page)).toHaveClass(/is-open/);
+});
+
+test('Delete is a button: a press on it slides nothing and picks nothing up', async ({ page, isMobile }) => {
+  await openApp(page);
+  const line = row(page, 'Leg press');
+  await swipe(page, line, -110, { touch: isMobile });
+  await expect.poll(() => slid(page, 'Leg press')).toBe(-116);
+  await stillness(page);
+  const { x, y } = await press(page, line.locator('.row-delete'));
+  await page.waitForTimeout(HOLD_MS);
+  await expect(line).not.toHaveClass(/is-moving/);
+  await page.mouse.move(x - 30, y);
+  expect(await slid(page, 'Leg press')).toBe(-116);
+  await page.mouse.up();
+  await expect.poll(() => lastDay(page)).not.toContain('Leg press'); // and it does its job
+});
+
+test('a press on the empty line between two days is for no line', RULES, async ({ page }) => {
+  await openApp(page);
+  const { x, y } = await press(page, page.locator('#lines .blank').last());
+  await page.waitForTimeout(HOLD_MS);
+  await page.mouse.move(x - 60, y);
+  await page.mouse.up();
+  await expect(page.locator('#lines .is-moving, #lines .is-armed')).toHaveCount(0);
+  await expect(sheet(page)).not.toHaveClass(/is-open/);
 });
 
 test('tap a line that is open: it only closes', async ({ page, isMobile }) => {
@@ -60,6 +113,7 @@ test('tap a line that is open: it only closes', async ({ page, isMobile }) => {
   await expect.poll(() => slid(page, 'Leg press')).toBe(-116);
   const { x, y, height } = await box(row(page, 'Leg press'));
   await page.mouse.click(x + 60, y + height / 2);
+  expect(await glides(page, 'Leg press')).toBe(true);
   await expect.poll(() => slid(page, 'Leg press')).toBe(0);
   await expect(sheet(page)).not.toHaveClass(/is-open/);
   await row(page, 'Leg press').click(); // closed: now a tap opens it
@@ -74,6 +128,7 @@ test('a phone that takes the finger away in the middle of a swipe or a drag: eve
   const { x, y } = await press(page, line);
   await page.mouse.move(x - 200, y, { steps: 5 });
   await cancel(line);
+  expect(await glides(page, 'Leg press')).toBe(true);
   await expect.poll(() => slid(page, 'Leg press')).toBe(0);
   await page.mouse.up();
   await expect(sheet(page)).not.toHaveClass(/is-open/);
@@ -101,6 +156,54 @@ test('while a line slides away it cannot be tapped or removed again', async ({ p
   await expect.poll(() => lastDay(page)).toEqual(EXAMPLE_LAST_DAY); // there once, not twice
 });
 
+test('a removed line slides off to the left, still red, and then the lines close up', RULES, async ({ page }) => {
+  await openApp(page);
+  const line = row(page, 'Leg press');
+  const { width, height } = await box(line);
+  await line.evaluate((el) => {
+    const heights = /** @type {any} */ (window).heights = [];
+    new MutationObserver((list) => heights.push(...list.map((change) => change.oldValue))).observe(el, { attributeFilter: ['style'], attributeOldValue: true });
+  });
+  await page.clock.pauseAt(new Date('2026-11-23T10:05:00')); // from here on the time of the app goes on when we say so
+  const { x, y } = await press(page, line);
+  await page.mouse.move(x - width * 0.45, y);
+  await page.mouse.up();
+  const look = () => line.evaluate((el) => ({ armed: el.classList.contains('is-armed'), left: /** @type {HTMLElement} */ (el.querySelector('.row-content')).style.transform, height: el.style.height }));
+  expect(await look()).toEqual({ armed: false, left: 'translateX(-116px)', height: '' }); // not far enough: only open
+
+  await line.focus();
+  await page.keyboard.press('Delete');
+  expect(await look()).toEqual({ armed: false, left: `translateX(-${width}px)`, height: '' });
+  const place = await box(line);
+  await page.mouse.move(place.x + 5, place.y + 20); // on the line itself, beside its Delete button
+  await page.mouse.down();
+  await page.mouse.move(place.x + 60, place.y + 20);
+  await page.mouse.up();
+  expect((await look()).left).toBe(`translateX(-${width}px)`); // it is on its way: no finger holds it back
+  await page.clock.runFor(200);
+  expect((await look()).height).toBe('0px');
+  expect(await page.evaluate(() => /** @type {any} */ (window).heights)).toContain(`height: ${height}px;`); // it folds from its own height, so it does not jump
+  expect(await lastDay(page)).toContain('Leg press');
+  await page.clock.runFor(180);
+  expect(await lastDay(page)).not.toContain('Leg press');
+});
+
+test('swiped far, a line goes at once, and stays red while it does', RULES, async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 700 });
+  await openApp(page);
+  const line = row(page, 'Leg press');
+  await page.clock.pauseAt(new Date('2026-11-23T10:05:00'));
+  const { x, y, height } = await box(line);
+  await page.mouse.move(x + 400, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + 120, y + height / 2);
+  await page.mouse.up();
+  await expect(line).toHaveClass(/is-removing/);
+  await expect(line).toHaveClass(/is-armed/);
+  await page.clock.runFor(400);
+  expect(await lastDay(page)).not.toContain('Leg press');
+});
+
 /* ---- Holding and dragging ---- */
 
 test('while a line is dragged the others make room, and it stops at the ends of its day', async ({ page }) => {
@@ -121,6 +224,19 @@ test('while a line is dragged the others make room, and it stops at the ends of 
   await expect.poll(async () => [await shift(one), await shift(two)]).toEqual([0, 0]);
   await page.mouse.up();
   expect(await lastDay(page)).toEqual(['one', 'two', 'three']);
+});
+
+test('a line that is picked up only goes up and down, never sideways', async ({ page }) => {
+  await startWith(page, THREE);
+  await openApp(page);
+  const { x, y } = await press(page, row(page, 'three'));
+  await expect(row(page, 'three')).toHaveClass(/is-moving/);
+  await page.mouse.move(x - 120, y - 30, { steps: 5 });
+  expect(await slid(page, 'three')).toBe(0);
+  expect(await shift(row(page, 'three'))).toBe(-30);
+  await page.mouse.move(x - 120, y - 50);
+  await page.mouse.up();
+  await expect.poll(() => lastDay(page)).toEqual(['one', 'three', 'two']);
 });
 
 test('the other mouse buttons neither swipe, nor pick up, nor turn a wheel', async ({ page, isMobile }) => {
@@ -150,7 +266,7 @@ test('a hold that moves a little still picks the line up; one that moves more do
   await openApp(page);
   const line = row(page, 'two');
   const { x, y } = await press(page, line);
-  await page.mouse.move(x + 3, y + 3); // nobody holds quite still
+  await page.mouse.move(x, y + 8); // nobody holds quite still
   await expect(line).toHaveClass(/is-moving/);
   await page.mouse.up();
   await expect(line).not.toHaveClass(/is-moving/);
@@ -228,6 +344,19 @@ test.describe('two fingers at once', () => {
     await send('touchEnd', [1, x, low - 50]);
     await expect.poll(() => lastDay(page)).toEqual(['one', 'three', 'two']);
     await expect(sheet(page)).not.toHaveClass(/is-open/);
+  });
+
+  test('while one finger goes, the other still swipes its line', async ({ page }) => {
+    const { send, middle } = await fingers(page);
+    const [x, low] = await middle('three');
+    const [, top] = await middle('one');
+    await send('touchStart', [1, x, top]);
+    await send('touchStart', [1, x, top], [2, x, low]);
+    await send('touchEnd', [1, x, top]);
+    for (let i = 1; i <= 6; i++) await send('touchMove', [2, x - i * 15, low]);
+    await expect.poll(() => slid(page, 'three')).toBe(-90);
+    await send('touchEnd', [2, x - 90, low]);
+    await expect.poll(() => slid(page, 'three')).toBe(-116);
   });
 
   test('while one finger trembles, or goes, the other still picks up its line', async ({ page }) => {

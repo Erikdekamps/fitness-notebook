@@ -178,3 +178,14 @@ test('pick a date with the keys alone, and log it with Enter', async ({ page }) 
   await expect(page.locator('#lines .row--date').last()).toHaveText(/21\/11/);
   await expect(actionButton(page)).toBeHidden();
 });
+
+test('the Tab key goes from line to line; the letters do nothing', RULES, async ({ page }) => {
+  await openApp(page);
+  await row(page, 'Leg press').focus();
+  for (const key of ['a', '1', 'F2']) await page.keyboard.press(key);
+  await expect(row(page, 'Leg press')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(row(page, 'Shoulder press')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(row(page, 'Leg press')).toBeFocused();
+});

@@ -1,6 +1,6 @@
 /** Nothing you wrote gets lost: what is saved, and what the app does when saving is not possible or what was saved is broken. */
 import { test, expect, RULES } from './fixtures.js';
-import { actionButton, addLine, backTo, lastDay, openApp, openMachines, openSettings, openTab, pick, row, rows, saved, startDate } from './app.js';
+import { actionButton, addLine, backTo, lastDay, openApp, openMachines, openSettings, openTab, pick, row, rows, saved, sheet, startDate, startWith } from './app.js';
 
 const NOTEBOOK = 'fitness-notebook.v1';
 
@@ -176,3 +176,77 @@ test('two tabs: another text size shows in both', RULES, async ({ page, newTab }
   await page.getByRole('radio', { name: 'Large' }).click();
   await expect.poll(() => other.evaluate(() => getComputedStyle(document.body).fontSize)).toBe('32px');
 });
+
+test('two tabs: a plan that goes in the other one leaves a page without a name here, on which nothing can be done', RULES, async ({ page, newTab }) => {
+  await startWith(page, { machines: [{ id: 'a', name: 'Aap' }], plans: [{ id: 'p', name: 'Push', machineIds: ['a'] }], lines: [{ id: 'd', type: 'date', date: '2026-11-20' }] });
+  await openApp(page);
+  await openMachines(page);
+  await page.locator('#planList .row').click();
+  await expect(page.locator('#planTitle')).toHaveText('Push');
+  const other = await newTab();
+  await other.goto('/index.html');
+  await openMachines(other);
+  await other.locator('#planList .row').focus();
+  await other.keyboard.press('Delete');
+  await expect(page.locator('#planTitle')).toHaveText('Plan');
+  await expect(page.locator('#planMachines .row')).toHaveCount(0);
+  await page.getByRole('button', { name: 'tap here to add a machine' }).click();
+  await page.getByRole('button', { name: 'Plan: tap to change the name' }).click();
+  await expect(sheet(page)).not.toHaveClass(/is-open/);
+  await expect(page.locator('#planTitle').getByRole('textbox')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to plans and machines' }).click();
+  await expect(page.locator('#planList .row')).toHaveCount(0);
+});
+
+test('two tabs: another setting in the other one leaves the name you are typing here alone', RULES, async ({ page, newTab }) => {
+  await startWith(page, { machines: [{ id: 'a', name: 'Aap' }], plans: [{ id: 'p', name: 'Push', machineIds: ['a'] }], lines: [{ id: 'd', type: 'date', date: '2026-11-20' }] });
+  await openApp(page);
+  await openMachines(page);
+  await page.locator('#planList .row').click();
+  await page.getByRole('button', { name: 'Push: tap to change the name' }).click();
+  const field = page.locator('#planTitle').getByRole('textbox');
+  await field.fill('Push da');
+  const other = await newTab();
+  await other.goto('/index.html');
+  await openSettings(other);
+  await other.getByRole('radio', { name: 'Large' }).click();
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).fontSize)).toBe('32px'); // it did hear of it
+  await expect(field).toHaveValue('Push da');
+});
+
+/** Another tab saves the notebook without something, right now: what is removed there, and how the browser says so here. */
+const removeElsewhere = (page, what) => page.evaluate(([key, part]) => {
+  const data = JSON.parse(localStorage.getItem(key));
+  if (part === 'a line') data.lines = data.lines.filter((line) => line.type !== 'text');
+  else if (part === 'a plan') data.plans = [];
+  else if (part === 'a machine of your own') data.machines = data.machines.filter((machine) => machine.name !== 'Aap');
+  else data.plans[0].machineIds = [];
+  localStorage.setItem(key, JSON.stringify(data));
+  window.dispatchEvent(new StorageEvent('storage', { key }));
+}, [NOTEBOOK, what]);
+
+for (const [what, list, open] of /** @type {[string, string, (page: any) => Promise<void>][]} */ ([
+  ['a line', '#lines .row--text', async () => {}],
+  ['a plan', '#planList .row', openMachines],
+  ['a machine of your own', '#ownList .row', openMachines],
+  ['a machine in a plan', '#planMachines .row', async (page) => { await openMachines(page); await page.locator('#planList .row').click(); }],
+])) {
+  test(`two tabs: ${what} removed in both at the same time is gone once, without a message for nothing`, RULES, async ({ page }) => {
+    await startWith(page, {
+      machines: [{ id: 'a', name: 'Aap' }],
+      plans: [{ id: 'p', name: 'Push', machineIds: ['a'] }],
+      lines: [{ id: 'd', type: 'date', date: '2026-11-20' }, { id: 't', type: 'text', text: 'Bike' }],
+    });
+    await openApp(page);
+    await open(page);
+    await page.clock.pauseAt(new Date('2026-11-23T10:05:00'));
+    await page.locator(list).focus();
+    await page.keyboard.press('Delete'); // here it only starts to slide away…
+    await expect(page.locator(list)).toHaveClass(/is-removing/);
+    await removeElsewhere(page, what); // …when the other tab has done it already
+    await expect(page.locator(list)).toHaveCount(0);
+    await page.clock.runFor(1000);
+    await expect(page.locator('#toast')).not.toHaveClass(/is-visible/);
+    await expect(page.locator(list)).toHaveCount(0);
+  });
+}

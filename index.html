@@ -2867,13 +2867,12 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   const { Decide } = FN.decide;
 
   class LineInput {
-    constructor({ value = '', label, onSubmit, onClose }) {
+    constructor({ value, label, onSubmit, onClose }) {
       this.onSubmit = onSubmit;
       this.onClose = onClose;
       this.closed = false;
 
-      const el = document.createElement('input');
-      el.type = 'text';
+      const el = document.createElement('input'); // a text field, when nothing else is said
       el.className = 'line-input';
       el.value = value;
       el.autocomplete = 'off';
@@ -3180,12 +3179,12 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 
     /** What is typed in the text field ('' when the sheet has none). */
     text() {
-      return this.textField.hidden ? '' : this.textField.value.trim();
+      return this.textField.value.trim();
     }
 
     /** What is pasted or typed in the big field ('' when the sheet has none). */
     areaText() {
-      return this.areaField.hidden ? '' : this.areaField.value;
+      return this.areaField.value;
     }
 
     isOpen() {
@@ -3589,12 +3588,11 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       if (end === 'remove') {
         this.removeRow(g.row);
       } else if (end === 'open') {
-        if (this.openRow !== g.row) this.closeOpenRow();
         this.slide(g.row, -OPEN_OFFSET_PX, true);
-        this.openRow = g.row;
+        this.openRow = g.row; // there is no other one: touching anything else closed it
       } else {
         this.slide(g.row, 0, true);
-        if (this.openRow === g.row) this.openRow = null;
+        this.openRow = null;
       }
     }
 
@@ -3925,7 +3923,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
      */
     open(editing, options = {}) {
       this.setMode(editing, !!options.logging);
-      this.shownOn = null; // the bottom line, while it shows one more set in pencil
       this.machines = this.pickableMachines();
       this.latest = Progress.analyzeLines(this.notebook.lines).latest;
       this.wheels = null;
@@ -3947,10 +3944,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
         onChange: () => this.preview(),
         onSettle: (i) => { if (i === 0) this.followMachine(); },
         onAction: () => this.commit(),
-        onCancel: () => {
-          this.shownOn = null;
-          this.page.done();
-        },
+        onCancel: () => this.page.done(),
       });
       this.showUnits();
       this.preview();
@@ -4002,7 +3996,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       return {
         otherLabel: upNext ? `Next: ${upNext.name}` : 'Done',
         onOther: () => {
-          this.shownOn = null;
           this.page.done({ keepRoom: !!upNext });
           if (upNext) this.page.openLineEditor(upNext);
         },
@@ -4089,7 +4082,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       if (!this.wheels) return;
       const next = this.fields();
       const setLine = this.setLineFor(next);
-      this.showOn(setLine);
       this.sheet.setActionLabel(Decide.actionLabel(next, setLine, this.fixing));
       this.page.clearAfter();
       if (!next) {
@@ -4104,12 +4096,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     keepLine(setLine) {
       if (!this.editing) this.page.clearNext();
       this.page.restoreRow(setLine);
-    }
-
-    /** `setLine` is the line that shows one more set to come; the line that did before goes back to what is logged. */
-    showOn(setLine) {
-      if (this.shownOn && this.shownOn !== setLine) this.page.restoreRow(this.shownOn);
-      this.shownOn = setLine;
     }
 
     /** Shows `next` in pencil where it will be written: under the line just logged, in the line being changed, or at the bottom. */
@@ -4176,7 +4162,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       const next = this.fields();
       const wroteNew = !this.editing && !!next;
       const logged = this.write(next);
-      this.shownOn = null;
       if (!logged) {
         this.page.done({ scroll: wroteNew, keepRoom: false });
         return;
@@ -4579,7 +4564,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
       `${label ? ` aria-label="${label}"` : ''}>${text}</button>`;
   }
 
-  function setRowContent(row, html, className = '') {
+  function setRowContent(row, html, className) {
     row.className = 'add-row';
     row.innerHTML = `<div class="row-content ${className}">${html}</div>`;
   }

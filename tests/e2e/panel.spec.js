@@ -171,6 +171,52 @@ test('the Tab key goes round inside the panel', RULES, async ({ page }) => {
   expect([...seen].sort()).toEqual(['Log set 1', 'Machine', 'Reps', 'Weight in kg', 'Write your own line']);
 });
 
+test('while the machine wheel turns, the line in pencil has the numbers of that machine already', RULES, async ({ page }) => {
+  await startWith(page, { ...LEG_DAY, lines: [
+    { id: 'd', type: 'date', date: '2026-11-20' },
+    { id: 'a', type: 'machine', machineId: 'm-leg-extension', name: 'Leg extension', weight: 55, sets: 1, reps: 8 },
+    { id: 'b', type: 'machine', machineId: 'm-leg-curl', name: 'Leg curl', weight: 40, sets: 1, reps: 10 },
+  ] });
+  await openApp(page);
+  await addButton(page).click();
+  await expectWheel(page, 'Machine', 'Leg curl');
+  /** Presses the arrow down on the machine wheel, and says what stands in pencil right then: before the wheel has settled. */
+  const pencil = await wheel(page, 'Machine').evaluate((el) => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    return [...document.querySelectorAll('#rowNext .row-content > *')].map((part) => part.textContent);
+  });
+  expect(pencil.slice(0, 2)).toEqual(['Leg extension', '55 × 8 × 1']);
+  await expect(page.locator('#rowNext .row-content')).toHaveClass('row-content is-pencil');
+});
+
+test('back to the numbers a line had: it stands there in pen again, as it was', async ({ page }) => {
+  await startWith(page, LEG_DAY);
+  await openApp(page);
+  const line = row(page, 'Leg press');
+  const before = await line.innerText();
+  await line.click();
+  await pick(page, 'Reps', '10');
+  await expect(line.locator('.nums')).toHaveText('80 × 10 × 3');
+  await expect(line.locator('.row-content')).toHaveClass(/is-pencil/);
+  await pick(page, 'Reps', '12');
+  await expect(line.locator('.row-content')).not.toHaveClass(/is-pencil/);
+  expect(await line.innerText()).toBe(before);
+  await expect(actionButton(page)).toHaveText('Log set 4');
+});
+
+test('change an older line: the wheels have its own numbers, not those of the last time', RULES, async ({ page }) => {
+  await startWith(page, { ...LEG_DAY, lines: [
+    { id: 'd', type: 'date', date: '2026-11-13' },
+    { id: 'a', type: 'machine', machineId: 'm-leg-press', name: 'Leg press', weight: 70, sets: 2, reps: 9 },
+    { id: 'e', type: 'date', date: '2026-11-20' },
+    { id: 'b', type: 'machine', machineId: 'm-leg-press', name: 'Leg press', weight: 80, sets: 3, reps: 12 },
+  ] });
+  await openApp(page);
+  await page.locator('#lines .row--machine').first().click();
+  await expectWheel(page, 'Weight in kg', '70');
+  await expectWheel(page, 'Reps', '9');
+});
+
 test('while you type the wheels fold away; clear the field and they come back as they were', async ({ page }) => {
   await openApp(page);
   await startDate(page);
@@ -305,26 +351,64 @@ test('the space bar on a line opens its panel; the page does not scroll along', 
   await first.focus();
   await page.keyboard.press(' ');
   await expect(sheet(page)).toHaveClass(/is-open/);
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(500);
   expect((await first.boundingBox()).y).toBe(before.y);
+  await expectWheel(page, 'Machine', await first.locator('.name').innerText()); // nor does the wheel that has the focus now
 });
 
 test('in the day of a plan the page stays still from set to set, and to the next machine', async ({ page }) => {
   await startWith(page, { ...LEG_DAY, lines: [...LEG_DAY.lines, ...Array.from({ length: 30 }, (_, i) => ({ id: `t${i}`, type: 'text', text: `line ${i}` }))] });
   await openApp(page);
-  await startDate(page, 'Leg day');
-  await actionButton(page).click(); // the first set: the panel gets a second button, and is higher from now on
-  await expect(otherButton(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Start a new date' }).click();
+  await pick(page, 'Plan', 'Leg day');
   await stillness(page);
   await page.waitForTimeout(500); // the page has scrolled to where it stays
   await page.evaluate(() => {
     const places = /** @type {any} */ (window).places = new Set([Math.round(window.scrollY)]);
     window.addEventListener('scroll', () => places.add(Math.round(window.scrollY)));
   });
+  await actionButton(page).click(); // the day starts: its lines come where they stood in pencil
+  await expect(actionButton(page)).toHaveText('Log set 1');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => /** @type {any} */ (window).places.size)).toBe(1);
+
+  await actionButton(page).click(); // the first set: the panel gets a second button, and is higher from now on
+  await expect(otherButton(page)).toBeVisible();
+  await stillness(page);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    const { places } = /** @type {any} */ (window);
+    places.clear();
+    places.add(Math.round(window.scrollY));
+  });
   await actionButton(page).click();
   await expect(actionButton(page)).toHaveText('Log set 3');
   await page.waitForTimeout(500);
-  expect(await page.evaluate(() => /** @type {any} */ (window).places.size)).toBe(1); // it never moved, not even back and forth
+  const places = () => page.evaluate(() => [.../** @type {any} */ (window).places]);
+  const [start, ...others] = await places();
+  expect(others).toEqual([]); // it never moved, not even back and forth
+  await otherButton(page).click(); // the next machine is one line down: it may go there, but not up first
+  await expect(page.locator('#sheetTitle')).toHaveText('Log a set');
+  await expect(otherButton(page)).toBeHidden();
+  await page.waitForTimeout(500);
+  expect(Math.min(...(await places()))).toBe(start);
+});
+
+test('the line you pick stands right above the panel, when the page had to move for it', async ({ page }) => {
+  await startWith(page, { ...LEG_DAY, lines: [...LEG_DAY.lines, ...Array.from({ length: 30 }, (_, i) => ({ id: `t${i}`, type: 'text', text: `line ${i}` }))] });
+  await openApp(page);
+  const above = async (line) => Math.round((await roomAbovePanel(page, line)).above);
+  await addButton(page).click();
+  await expect.poll(() => above(page.locator('#rowNext'))).toBe(16);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Start a new date' }).click();
+  await expect.poll(() => above(page.locator('#rowDate'))).toBe(16);
+  await pick(page, 'Plan', 'Leg day');
+  await expect.poll(() => above(page.locator('#rowPlan .row-content').last())).toBe(16);
+  await actionButton(page).click();
+  await actionButton(page).click(); // the first set: from now on there is room for one more line, for a set with other reps
+  await expect(actionButton(page)).toHaveText('Log set 2');
+  await expect.poll(() => above(row(page, 'Leg press'))).toBeGreaterThanOrEqual(16 + 44);
 });
 
 test('when the panel closes, the room it needed is given back', async ({ page }) => {
@@ -335,6 +419,21 @@ test('when the panel closes, the room it needed is given back', async ({ page })
   expect(await height()).toBeGreaterThan(before);
   await page.keyboard.press('Escape');
   expect(await height()).toBe(before);
+  await page.getByRole('button', { name: 'Start a new date' }).click();
+  await actionButton(page).click(); // a date, and nothing after it
+  await expect(sheet(page)).not.toHaveClass(/is-open/);
+  await expect.poll(() => page.locator('#notebookFiller').evaluate((el) => el.style.height)).toBe('');
+});
+
+test('after Done on the last machine of a plan the room is given back too', RULES, async ({ page }) => {
+  await startWith(page, { ...LEG_DAY, plans: [{ id: 'p', name: 'Leg day', machineIds: ['m-leg-press'] }] });
+  await openApp(page);
+  await startDate(page, 'Leg day');
+  await actionButton(page).click();
+  await expect(otherButton(page)).toHaveText('Done');
+  await otherButton(page).click();
+  await expect(sheet(page)).not.toHaveClass(/is-open/);
+  expect(await page.locator('#notebookFiller').evaluate((el) => el.style.height)).toBe('');
 });
 
 for (const [what, size] of Object.entries({ 'a phone held sideways': { width: 750, height: 342 }, 'a very small phone': { width: 320, height: 480 } })) {
@@ -392,6 +491,15 @@ test('with hardly any room the field you type in is the part that shows', RULES,
   const field = await page.getByRole('textbox', { name: 'Name of the plan' }).boundingBox();
   expect(field.y).toBeGreaterThanOrEqual(0);
   expect(field.y + field.height).toBeLessThanOrEqual(70);
+  await page.keyboard.press('Escape');
+  await sheet(page).evaluate((el) => { el.style.maxHeight = ''; });
+
+  await bringBack(page, 'text'); // and the big one to paste in
+  await stillness(page);
+  await sheet(page).evaluate((el) => { el.style.maxHeight = '200px'; el.scrollTop = 1000; });
+  await showKeyboard(page, 200);
+  const area = await page.getByRole('textbox', { name: 'Text of a backup' }).boundingBox();
+  expect(Math.max(0, Math.min(200, area.y + area.height) - Math.max(0, area.y))).toBeGreaterThan(Math.min(area.height, 200) - 25);
 });
 
 test('the wheels stand next to each other, each under its own label', async ({ page }) => {
@@ -430,6 +538,17 @@ test('the wheels stand next to each other, each under its own label', async ({ p
   const all = await expectLinedUp([]);
   const { x, width } = await sheet(page).boundingBox();
   expect(Math.abs(all[0].wheel.left - x - (x + width - all.at(-1).wheel.right))).toBeLessThan(2);
+  await page.keyboard.press('Escape');
+  await openMachines(page);
+  await page.locator('#planList .row').click();
+  await page.getByRole('button', { name: 'tap here to add a machine' }).click();
+  const [only] = await expectLinedUp(['Machine']);
+  expect(only.wheel.right - only.wheel.left).toBeGreaterThan(300); // all the room there is
+  const starts = await wheel(page, 'Machine').evaluate((el) => {
+    const around = [...el.querySelectorAll('.wheel-item')].filter((item) => /** @type {HTMLElement} */ (item).style.transform);
+    return around.map((item) => { const range = document.createRange(); range.selectNodeContents(item); return range.getBoundingClientRect().left - el.getBoundingClientRect().left; });
+  });
+  expect(Math.max(...starts)).toBeLessThan(24); // the names too
 });
 
 test('when a panel closes nothing in it keeps the focus: the keyboard of the phone goes down', async ({ page }) => {
@@ -531,7 +650,7 @@ test('a line of your own in the day of a plan: in pencil under the set you just 
   await ownLine(page).fill('knee hurts a bit');
   const preview = page.locator('#lines [data-preview]');
   await expect(preview).toHaveText('knee hurts a bit');
-  await expect(preview.locator('.row-content')).toHaveClass(/is-pencil is-text/);
+  await expect(preview.locator('.row-content')).toHaveClass('row-content is-pencil is-text');
   await expect(actionButton(page)).toHaveText('Log');
   await actionButton(page).click();
   await expect(sheet(page)).not.toHaveClass(/is-open/); // not a set: no next one
@@ -587,6 +706,21 @@ test('while you pick, the line shows the mark it will get', RULES, async ({ page
   await pick(page, 'Machine', 'Leg curl'); // the first time
   await expect(mark).toHaveCount(0);
   await page.keyboard.press('Escape');
+
+  await startDate(page, 'Leg day'); // in the day of a plan, for a line right under the one you just did
+  await actionButton(page).click();
+  await expect(actionButton(page)).toHaveText('Log set 2');
+  await expect(row(page, 'Leg press').getByRole('img')).toHaveAttribute('aria-label', 'same weight, 1 time in a row');
+  await pick(page, 'Reps', '10');
+  const under = page.locator('#lines [data-preview]');
+  await expect(under.locator('.row-content')).toHaveClass('row-content is-pencil');
+  await expect(under.getByRole('img')).toHaveAttribute('aria-label', 'same weight, 2 times in a row');
+  await pick(page, 'Weight in kg', '85');
+  await expect(under.getByRole('img')).toHaveAttribute('aria-label', 'heavier than last time');
+  await page.keyboard.press('Escape');
+  await page.locator('#lines .row--date').last().focus();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('#lines .row--date')).toHaveCount(2);
 
   await row(page, 'Leg press').click(); // the same when a line is changed
   await pick(page, 'Reps', '10');
