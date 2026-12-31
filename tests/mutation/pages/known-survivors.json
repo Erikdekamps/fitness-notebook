@@ -240,6 +240,18 @@
     "reason": "It jumps the last few pixels to its item instead of gliding."
   },
   {
+    "block": "wheel",
+    "code": "const item = under && /** @type {HTMLElement} */ (under.closest('.wheel-item')); return «item && el.contains(item)» ? item : null;",
+    "becomes": "true",
+    "reason": "Between two wheels is more room than a tap may tremble."
+  },
+  {
+    "block": "wheel",
+    "code": "const item = under && /** @type {HTMLElement} */ (under.closest('.wheel-item')); return «item && el.contains(item)» ? item : null;",
+    "becomes": "item || el.contains(item)",
+    "reason": "Between two wheels is more room than a tap may tremble."
+  },
+  {
     "block": "sheet",
     "code": "setActionLabel(text) { if («this.config») this.action.textContent = text;",
     "becomes": "true",
@@ -354,6 +366,60 @@
     "reason": "The field is in view either way, only higher up."
   },
   {
+    "block": "sheet",
+    "code": "const scrolls = this.el.scrollHeight > this.el.clientHeight; if (!scrolls && !e.target.closest('.wheel, .sheet-area')) «e.preventDefault();»",
+    "becomes": ";",
+    "reason": "overscroll-behavior in the CSS keeps the paper still in Chrome. This is for a browser in which that does not work for a panel with nothing to scroll."
+  },
+  {
+    "block": "sheet",
+    "code": "const scrolls = this.el.scrollHeight > this.el.clientHeight; if («!scrolls && !e.target.closest('.wheel, .sheet-area')») e.preventDefault();",
+    "becomes": "false",
+    "reason": "overscroll-behavior in the CSS keeps the paper still in Chrome. This is for a browser in which that does not work for a panel with nothing to scroll."
+  },
+  {
+    "block": "sheet",
+    "code": "this.el.addEventListener('touchmove', (e) => { const scrolls = «this.el.scrollHeight > this.el.clientHeight»;",
+    "becomes": "true",
+    "reason": "overscroll-behavior in the CSS keeps the paper still in Chrome. This is for a browser in which that does not work for a panel with nothing to scroll."
+  },
+  {
+    "block": "sheet",
+    "code": "this.el.addEventListener('touchmove', (e) => { const scrolls = «this.el.scrollHeight > this.el.clientHeight»;",
+    "becomes": "this.el.scrollHeight >= this.el.clientHeight",
+    "reason": "overscroll-behavior in the CSS keeps the paper still in Chrome. This is for a browser in which that does not work for a panel with nothing to scroll."
+  },
+  {
+    "block": "sheet",
+    "code": "// A sheet taller than the room above the keyboard scrolls, so then it may move. this.el.addEventListener('touchmove', (e) => «{ const scrolls = this.el.scrollHeight > this.el.clientHeight; if (!scrolls && !e.target.closest('.wheel, .sheet-area')) e.preventDefault(); }», { passive: false });",
+    "becomes": "{}",
+    "reason": "overscroll-behavior in the CSS keeps the paper still in Chrome. This is for a browser in which that does not work for a panel with nothing to scroll."
+  },
+  {
+    "block": "sheet",
+    "code": "// A sheet taller than the room above the keyboard scrolls, so then it may move. this.el.addEventListener(«'touchmove'», (e) => {",
+    "becomes": "\"\"",
+    "reason": "overscroll-behavior in the CSS keeps the paper still in Chrome. This is for a browser in which that does not work for a panel with nothing to scroll."
+  },
+  {
+    "block": "sheet",
+    "code": "}, { passive: false }); this.backdrop.addEventListener(«'touchmove'», (e) => e.preventDefault(), { passive: false });",
+    "becomes": "\"\"",
+    "reason": "touch-action: none in the CSS does the same. This is for a browser that does not know it."
+  },
+  {
+    "block": "sheet",
+    "code": "}, { passive: false }); this.backdrop.addEventListener('touchmove', «(e) => e.preventDefault()», { passive: false });",
+    "becomes": "() => undefined",
+    "reason": "touch-action: none in the CSS does the same. This is for a browser that does not know it."
+  },
+  {
+    "block": "sheet",
+    "code": "field.addEventListener('input', () => { «this.updateTyping();»",
+    "becomes": ";",
+    "reason": "The field has the focus while you type, so the wheels are folded away already; when it loses the focus the app looks again."
+  },
+  {
     "block": "swipeRows",
     "code": "this.openRow = null; this.swallowClick = «false»;",
     "becomes": "true",
@@ -394,12 +460,6 @@
     "code": "if (this.swallowClick) { this.swallowClick = «false»;",
     "becomes": "true",
     "reason": "Every press sets it before its click comes."
-  },
-  {
-    "block": "swipeRows",
-    "code": "const row = this.tappableRow(target); if («!row») return;",
-    "becomes": "false",
-    "reason": "No line is no open line either: nothing closes."
   },
   {
     "block": "holdSort",
@@ -618,6 +678,24 @@
     "reason": "A word in the tag that means nothing to a browser."
   },
   {
+    "block": "notebookScreen",
+    "code": "const current = this.notebook.line(line.id); if («!row || !current») return;",
+    "becomes": "false",
+    "reason": "A line that is put back is always there, on the page and in the notebook."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "function setButton(row, action, text, label) { row.className = «'add-row'»;",
+    "becomes": "\"\"",
+    "reason": "The writing in it is as high as a line by itself."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "function setRowContent(row, html, className) { row.className = «'add-row'»;",
+    "becomes": "\"\"",
+    "reason": "The writing in it is as high as a line by itself."
+  },
+  {
     "block": "settingsScreen",
     "code": "}, columns: «'none'»,",
     "becomes": "\"\"",
@@ -654,6 +732,18 @@
     "reason": "Anything but 'close' keeps the field."
   },
   {
+    "block": "planScreen",
+    "code": "renderAddRow() { this.addRow.className = «'bleed add-row add-row--pencil'»;",
+    "becomes": "\"\"",
+    "reason": "The words stand in the same place: what the one class moves to the left the other puts back."
+  },
+  {
+    "block": "monthScreen",
+    "code": "`<span class=\"month-name\" aria-live=\"polite\">${name}</span>` + monthArrowHtml(«'next'», month < range.last) +",
+    "becomes": "\"\"",
+    "reason": "Anything but 'prev' goes to the month after."
+  },
+  {
     "block": "machinesScreen",
     "code": "text: { value: '', placeholder, label }, columns: «'none'»,",
     "becomes": "\"\"",
@@ -676,6 +766,12 @@
     "code": "x: label.x, text: MONTH_SHORT[label.month - 1] + (i === 0 && label.year !== thisYear ? ` '${String(label.year).slice(«-2»)}` : ''),",
     "becomes": "+2",
     "reason": "The same two digits for every year of four digits."
+  },
+  {
+    "block": "app",
+    "code": "document.fonts.ready.then(() => { if (this.current.view === 'notebook' && window.scrollY === y) scrollToBottom(«false»);",
+    "becomes": "true",
+    "reason": "It glides to the bottom instead of jumping, once, when the handwriting comes in."
   },
   {
     "block": "app",

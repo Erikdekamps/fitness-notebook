@@ -63,6 +63,7 @@ test('every panel says what it is for, to a screen reader too, and starts on the
   await page.getByRole('button', { name: 'tap here to add a plan' }).click();
   await expect(panel(page, 'New plan')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Name of the plan' })).toBeFocused();
+  await expect(page.getByRole('textbox')).toHaveAttribute('aria-label', 'Name of the plan');
   await expect(page.getByRole('textbox', { name: 'Name of the plan' })).toHaveAttribute('placeholder', 'name of the plan');
   await expect(actionButton(page)).toHaveText('Add plan');
   await page.keyboard.press('Escape');
@@ -70,6 +71,7 @@ test('every panel says what it is for, to a screen reader too, and starts on the
   await page.getByRole('button', { name: 'tap here to add a machine' }).click();
   await expect(panel(page, 'New machine')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Name of the machine' })).toBeFocused();
+  await expect(page.getByRole('textbox')).toHaveAttribute('aria-label', 'Name of the machine');
   await expect(page.getByRole('textbox', { name: 'Name of the machine' })).toHaveAttribute('placeholder', 'name of the machine');
   await expect(actionButton(page)).toHaveText('Add machine');
   await page.keyboard.press('Escape');
@@ -378,17 +380,18 @@ test('a line that is in sight already does not move when its panel opens', async
   expect((await first.boundingBox()).y).toBe(before.y);
 });
 
-test('the space bar on a line opens its panel; the page does not scroll along', RULES, async ({ page }) => {
+test('the space bar on a line opens its panel, and does nothing more: the page and the wheels stay', RULES, async ({ page }) => {
   await openApp(page);
   await page.evaluate(() => window.scrollTo(0, 0));
   const first = page.locator('#lines .row--machine').first();
   const before = await first.boundingBox();
+  const name = await first.locator('.name').innerText();
   await first.focus();
   await page.keyboard.press(' ');
   await expect(sheet(page)).toHaveClass(/is-open/);
   await page.waitForTimeout(500);
   expect((await first.boundingBox()).y).toBe(before.y);
-  await expectWheel(page, 'Machine', await first.locator('.name').innerText()); // nor does the wheel that has the focus now
+  await expectWheel(page, 'Machine', name); // the wheel has the focus by now: the rest of the key could turn it
 });
 
 test('in the day of a plan the page stays still from set to set, and to the next machine', async ({ page }) => {
@@ -458,6 +461,9 @@ test('when the panel closes, the room it needed is given back', async ({ page })
   await actionButton(page).click(); // a date, and nothing after it
   await expect(sheet(page)).not.toHaveClass(/is-open/);
   await expect.poll(() => page.locator('#notebookFiller').evaluate((el) => el.style.height)).toBe('');
+  await addLine(page, { text: 'done' });
+  await expect(sheet(page)).not.toHaveClass(/is-open/);
+  expect(await page.locator('#notebookFiller').evaluate((el) => el.style.height)).toBe('');
 });
 
 test('after Done on the last machine of a plan the room is given back too', RULES, async ({ page }) => {
@@ -763,6 +769,22 @@ test('while you pick, the line shows the mark it will get', RULES, async ({ page
   await expect(row(page, 'Leg press').locator('.row-content')).toHaveClass(/is-pencil/);
   await page.keyboard.press('Escape');
   await expect(row(page, 'Leg press').locator('.row-content')).not.toHaveClass(/is-pencil/); // back in pen
+});
+
+test('in the day of a plan that is not the last day, the mark looks at the day itself', RULES, async ({ page }) => {
+  await startWith(page, { ...LEG_DAY, lines: [
+    { id: 'd', type: 'date', date: '2026-11-18', plan: 'Leg day' },
+    { id: 'p', type: 'plan', machineId: 'm-leg-press', name: 'Leg press' },
+    { id: 'e', type: 'date', date: '2026-11-20' },
+    { id: 'b', type: 'machine', machineId: 'm-leg-press', name: 'Leg press', weight: 70, sets: 3, reps: 12 },
+  ] });
+  await openApp(page);
+  await page.locator('#lines .row--plan').click();
+  await pick(page, 'Weight in kg', '80');
+  await actionButton(page).click();
+  await expect(actionButton(page)).toHaveText('Log set 2');
+  await pick(page, 'Weight in kg', '75'); // lighter than the 80 above it, though heavier than the 70 of two days later
+  await expect(page.locator('#lines [data-preview]').getByRole('img')).toHaveAttribute('aria-label', 'lighter than last time');
 });
 
 test('add a set to an older line: the pencil on the new line goes, the button says which set', RULES, async ({ page }) => {

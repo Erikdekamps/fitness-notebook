@@ -28,6 +28,18 @@ test('Enter or the space bar on a line opens it, as a tap does', async ({ page }
   await expectWheel(page, 'Day', '16');
 });
 
+test('the space bar on a plan opens it at its top', RULES, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 300 }); // a screen the page of a plan does not fit on
+  await startWith(page, LEG_DAY);
+  await openApp(page);
+  await openMachines(page);
+  await page.locator('#planList .row').first().focus();
+  await page.keyboard.press(' ');
+  await expect(page.locator('#plan')).toBeVisible();
+  await page.waitForTimeout(400); // the rest of the key would scroll it by now
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('Backspace on a line removes it, as Delete does; other keys do nothing', async ({ page }) => {
   await openApp(page);
   const before = await rows(page).count();

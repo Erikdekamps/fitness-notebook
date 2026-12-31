@@ -97,6 +97,19 @@ test('after a line at the bottom the notebook is at the bottom, whatever you wer
   await expect(row(page, 'changed')).toBeInViewport();
 });
 
+test('one more set on a line far up stays under your eyes', RULES, async ({ page }) => {
+  const set = { id: 'a', type: 'machine', machineId: 'm', name: 'Leg press', weight: 80, sets: 3, reps: 12 };
+  await startWith(page, { ...LONG_NOTEBOOK, lines: [LONG_NOTEBOOK.lines[0], set, ...LONG_NOTEBOOK.lines.slice(1)] });
+  await openApp(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await row(page, 'Leg press').click();
+  await expect(actionButton(page)).toHaveText('Log set 4');
+  await actionButton(page).click();
+  await expect(sheet(page)).not.toHaveClass(/is-open/);
+  await page.waitForTimeout(400);
+  expect(await scrollY(page)).toBe(0);
+});
+
 test('the arrow back to today is there only when today is out of sight, and never over a panel', async ({ page }) => {
   await startWith(page, LONG_NOTEBOOK);
   await openApp(page);

@@ -3481,7 +3481,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
     }
 
     closeOpenRow() {
-      if (!this.openRow) return;
       this.slide(this.openRow, 0, true);
       this.openRow = null;
     }

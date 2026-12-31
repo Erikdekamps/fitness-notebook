@@ -283,6 +283,7 @@ async function openImportText(page) {
 
 test('the panel to paste a copy in has a Paste from clipboard button, so no keyboard is needed', async ({ page }) => {
   await openImportText(page);
+  await expect(sheet(page).getByRole('textbox')).toHaveAttribute('aria-label', 'Text of a backup');
   await expect(page.getByRole('button', { name: 'Paste from clipboard' })).toBeVisible();
 });
 
