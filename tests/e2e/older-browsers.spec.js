@@ -59,6 +59,24 @@ test('a wheel that stops fills in the kg and reps of its machine, also when the 
   await expectWheel(page, 'Reps', '12');
 });
 
+test('a wheel says every number it passes, while it turns', RULES, async ({ page }) => {
+  await page.getByRole('button', { name: 'tap to add a line' }).click();
+  await expectWheel(page, 'Reps', '12');
+  const passed = await wheel(page, 'Reps').evaluate(async (el) => {
+    const numbers = [];
+    const nextFrame = () => new Promise((resolve) => { requestAnimationFrame(resolve); });
+    for (let i = 0; i < 4; i++) {
+      const scrolled = new Promise((resolve) => { el.addEventListener('scroll', resolve, { once: true }); });
+      el.scrollTop += 36;
+      await scrolled;
+      await nextFrame();
+      numbers.push(el.getAttribute('aria-valuetext'), document.querySelector('#rowNext .nums').textContent);
+    }
+    return numbers;
+  });
+  expect(passed).toEqual(['13', '20 × 13 × 1', '14', '20 × 14 × 1', '15', '20 × 15 × 1', '16', '20 × 16 × 1']); // the line in pencil too
+});
+
 for (const [how, says] of /** @type {const} */ ([['a finger', true], ['the keys, and the browser does not say that it scrolls', false]])) {
   test(`a wheel turned by ${how}: the kg and reps come when it stops, not while it turns`, RULES, async ({ page }) => {
     await page.getByRole('button', { name: 'tap to add a line' }).click();

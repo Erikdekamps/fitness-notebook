@@ -20,3 +20,12 @@ What is different is listed in one comment on the pull request, by the names of 
 The check fails, so a change nobody meant does not slip through. When every line in the comment is meant, add the
 label **works differently on purpose** to the pull request: the check runs again and passes. A new push takes the label off,
 because it can bring something nobody has looked at yet.
+
+## The checks themselves
+
+Green only means something while the checks stay what they are. So a pull request that changes one of them, a workflow,
+a limit, a list of planted bugs that may live, fails the check `same checks` until the label
+**checks changed on purpose** is on it. `same-checks.js` says which files count. A new version of a tool or an action,
+as Dependabot makes, is no change of a check.
+
+`.github/workflows/checks-changed.yml` runs it as it is on main, so a pull request cannot take it out for itself.

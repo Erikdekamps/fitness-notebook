@@ -22,16 +22,6 @@ test('tap an item on a wheel to pick it; the line in pencil goes along', async (
   await expect(page.locator('#rowNext .nums')).toHaveText('20 × 11 × 1');
 });
 
-test('a wheel that turns says every number it passes', async ({ page }) => {
-  await reps(page).evaluate((el) => {
-    const passed = /** @type {any} */ (window).passed = [];
-    new MutationObserver(() => passed.push(el.getAttribute('aria-valuetext'))).observe(el, { attributeFilter: ['aria-valuetext'] });
-  });
-  await item(page, '14').click(); // it glides there, past 13
-  await expect(reps(page)).toHaveAttribute('aria-valuetext', '14');
-  expect(await page.evaluate(() => /** @type {any} */ (window).passed)).toEqual(['13', '14']);
-});
-
 test('a tap on the empty part of a wheel, before its first or after its last, does nothing', async ({ page }) => {
   await reps(page).focus();
   for (const [key, last, dy] of /** @type {const} */ ([['Home', '1', -60], ['End', '50', 60]])) {

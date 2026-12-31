@@ -203,11 +203,15 @@ export const openSettings = (page) => openTab(page, 'settings');
 /** The tab with the plans and the list of machines. */
 export const openMachines = (page) => openTab(page, 'machines');
 
-/** Back to a screen: with the back arrow of a page below a tab, else with the tab itself. */
+/**
+ * Back to a screen: with the back arrow of a page below a tab, else with the tab itself. Waits until it is there: the
+ * browser takes a moment to go back, and buttons with the same name are on both screens.
+ */
 export async function backTo(page, screen) {
   const back = page.locator(`section:not([hidden]) .back-btn[data-back="${screen}"]`);
   if (await back.count()) await back.click();
   else await openTab(page, screen);
+  await expect(page.locator(`#${screen}`)).toBeVisible();
 }
 
 /** Settings, "bring a copy back", then the way: 'file' (returns the file picker) or 'text' (the panel to paste in). */

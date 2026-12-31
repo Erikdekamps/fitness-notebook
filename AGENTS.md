@@ -13,6 +13,7 @@ The owner merges a green pull request **without looking at it**. The checks are 
 - **Never make a check weaker to get green.** No test taken out, skipped or loosened, no limit raised, no longer list of known
   survivors "for now". When a check is wrong, say so in the pull request, and ask.
 - **Never put a label "… on purpose" on a pull request yourself** (see Labels). It is the owner saying yes.
+- **Change a check only when that is what you were asked to do**, in a pull request of its own.
 - **A bug got through?** First the test that fails because of it, then the fix. The bug is the smaller problem; the hole is the bigger one.
 - **A flaky test is a broken test.** CI goes red on it. Find out what it does not wait for; never add a retry or a longer sleep.
 - **New behaviour comes with its tests**, in the same pull request, and with the texts that describe it: `README.md`, the comment
@@ -84,7 +85,7 @@ People have months of training in their browser and no other copy.
 | `npm run test:e2e` | Everything in Chrome and Safari, desktop and phone | 15 min |
 | `npm run test:crap` | Complicated and badly tested functions; run `test:e2e` first | seconds |
 | `npm run test:mutation` | Bugs in the logic that no unit test notices | 5 min |
-| `npm run test:mutation:pages -- sheet wheel` | Bugs in these blocks that no browser test notices. Without names: every block, hours; leave that to GitHub | 10 min a block |
+| `npm run test:mutation:pages -- 3301 3405` | Bugs on these lines of `index.html` that no browser test notices. Names of blocks work too (`-- sheet wheel`). Without any: all of them, hours; leave that to GitHub | 10 min |
 | `npm run test:screens` | Screens that look different from `main` | 3 min |
 | `npm run test:like-main` | Things that work differently from `main` | 5 min |
 
@@ -109,9 +110,15 @@ Before you push: lint, types, `npm test`, and the spec files of what you touched
 - Any error in the console fails it. Open a second tab with `newTab()`, never with `context.newPage()`.
 - Waits for what it is about to touch: `await expect(sheet(page)).toHaveClass(/is-open/)`. A closed panel keeps its old text, so text alone does not say it is open.
 - Measures a place on the screen only after `stillness(page)`.
+- Needs a moment in the middle of something (a line that slides away)? `page.clock.pauseAt(…)`, then `runFor(ms)`. That holds for every tab of the test.
+- Checks what a person would see, not how it is made. Run a new one ten times (`--repeat-each=10`) before you trust it.
 
-**Mutants.** When a check says a planted bug was "not noticed", write the test that notices it. Only when nobody could ever see the
-difference does it go in `known-survivors.json` (`tests/mutation/`, or `tests/mutation/pages/` for code that draws), with the reason.
+**"NOT NOTICED"** in the log of `logic` or `page bugs`: the tests stay green with that bug in the app. In this order:
+
+1. Write the test that notices it. The part between « and » is what was changed, and behind the arrow is what it became.
+2. Does the code never do anything? Take the code out.
+3. Could nobody ever see the difference? Then it goes in `known-survivors.json` (in `tests/mutation/`, or in `pages/` there for code that draws)
+   with the reason. "Hard to test" is no reason. After a run here the whole text to copy is in `reports/mutation-pages/survivors.json`.
 
 ## What GitHub runs
 
@@ -120,13 +127,17 @@ difference does it go in `known-survivors.json` (`tests/mutation/`, or `tests/mu
 After a merge `pages.yml` runs the tests once more on `main`, publishes, and then opens the live site to see that it works.
 When that is red, the site stays as it was: fix it first.
 
-**Labels.** Two checks fail on every difference with `main`, meant or not:
+**Labels.** Three checks fail on every difference with `main`, meant or not, and write a comment that says what it is:
 
-- `screens`: something looks different. The label *looks changed on purpose* says it is meant.
-- `like main`: something works differently, or a test of `main` is gone. The label *works differently on purpose* says it is meant.
+| Check | Fails when | The label that says it is meant |
+| --- | --- | --- |
+| `screens` | Something looks different | *looks changed on purpose* |
+| `like main` | Something works differently, or `main` has more tests | *works differently on purpose* |
+| `same checks` | A file that decides what passes is different: a workflow, a limit, a list of known survivors | *checks changed on purpose* |
 
-So a new look or new behaviour is red until the owner says yes. Tell them in the pull request what is different and why, in a few plain
-sentences, and that the label is theirs to put on. A new push takes the label off again.
+So a new look, new behaviour or a new rule is red until the owner says yes. Tell them in the pull request what is different and why, in a
+few plain sentences, and which label is theirs to put on. A new push takes the labels off again: push first, then ask.
+`same checks` always runs as it is on `main`: a change to `checks-changed.yml` only counts after the merge.
 
 **Dependabot** updates the test tools and the actions, never the app: it has nothing to update. Green is safe to merge there too.
 
@@ -140,4 +151,8 @@ sentences, and that the label is theirs to put on. A new push takes the label of
 - **`touchEnd`** in Chrome's own protocol names the fingers that go, not the ones that stay. Two fingers close together are a pinch: the page gets `pointercancel`.
 - **A wheel settles 160 ms** after it stops, and one wheel can change another. `pick()` waits for that.
 - **Tests that read the code of `index.html`** as text cannot run on the copy with planted bugs. They belong in `tests/unit/page.test.js`.
+- **Going back takes a moment**, and two screens can have a button with the same name ("tap here to add a machine"). Wait until the new screen is there, as `backTo()` does.
+- **A test that fails only on GitHub:** the log names its slowest steps. Run it here with `--repeat-each=50 --workers=4`; most often it does not wait for something.
+- **Known flaw:** on a machine's page the lines with a small label ("main", "mostly") are 1 px too high, so what is under them slips off the ruled lines.
+  `layout.spec.js` lets that pass (`slips`) until somebody fixes it.
 - **`test:screens` and `test:like-main`** compare with `origin/main`: fetch it first.
