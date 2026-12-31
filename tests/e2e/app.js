@@ -26,6 +26,9 @@ export const rows = (page) => page.locator('#lines .row');
 export const machineRow = (page, name) =>
   page.locator('#groupBody [data-machine]').filter({ has: page.locator('.machine-name').getByText(name, { exact: true }) });
 
+/** The notebook as it is saved in the browser. */
+export const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('fitness-notebook.v1')));
+
 /** The names of every machine the notebook has. */
 export const machineNames = (page) => page.evaluate(() => /** @type {any} */ (window).FN.app.app.notebook.machines.map((m) => m.name));
 

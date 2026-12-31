@@ -1,0 +1,64 @@
+{
+  "savedBy": "the app of 2026-11-26 (commit 9b940f9): steps of 0.5 kg",
+  "storage": {
+    "fitness-notebook.v1": {
+      "version": 1,
+      "machines": [
+        {"id":"m-abdominal","name":"Abdominal"},
+        {"id":"m-biceps-curl","name":"Biceps curl"},
+        {"id":"m-chest-press","name":"Chest press"},
+        {"id":"m-dumbbells","name":"Dumbbells"},
+        {"id":"m-fly","name":"Fly"},
+        {"id":"m-lat-pulldown","name":"Lat pulldown"},
+        {"id":"m-leg-curl","name":"Leg curl"},
+        {"id":"m-leg-press","name":"Leg press"},
+        {"id":"m-row-rear-deltoid","name":"Row rear deltoid"},
+        {"id":"m-seated-row","name":"Seated row"},
+        {"id":"m-shoulder-press","name":"Shoulder press"},
+        {"id":"m-triceps-press","name":"Triceps press"},
+        {"id":"mmwxw0ikki1k1j","name":"Slee op kunstgras"}
+      ],
+      "plans": [
+        {"id":"pmwxw0ikk8myml","name":"Benen & \"billen\"","machineIds":["m-leg-press","m-leg-curl","m-abdominal"]},
+        {"id":"pmwxw0ikkgio3x","name":"Leeg","machineIds":[]}
+      ],
+      "lines": [
+        {"id":"lmwxw0i8q65dc6","type":"date","date":"2026-11-07","example":true},
+        {"id":"lmwxw0i8qrdaph","type":"text","text":"Biking Basics New Zealand #11","example":true},
+        {"id":"lmwxw0i8rladfb","type":"machine","machineId":"m-leg-press","name":"Leg press","weight":75,"sets":3,"reps":12,"example":true},
+        {"id":"lmwxw0i8r1148i","type":"machine","machineId":"m-chest-press","name":"Chest press","weight":32.5,"sets":3,"reps":10,"example":true},
+        {"id":"lmwxw0i8rxdgyg","type":"machine","machineId":"m-seated-row","name":"Seated row","weight":37.5,"sets":3,"reps":12,"example":true},
+        {"id":"lmwxw0i8rbonqz","type":"date","date":"2026-11-09","example":true},
+        {"id":"lmwxw0i8rmiile","type":"text","text":"Biking Basics New Zealand #12","example":true},
+        {"id":"lmwxw0i8rsk2wz","type":"machine","machineId":"m-leg-press","name":"Leg press","weight":75,"sets":3,"reps":12,"example":true},
+        {"id":"lmwxw0i8rvh2mj","type":"machine","machineId":"m-shoulder-press","name":"Shoulder press","weight":20,"sets":3,"reps":10,"example":true},
+        {"id":"lmwxw0i8rys4bq","type":"machine","machineId":"m-lat-pulldown","name":"Lat pulldown","weight":45,"sets":3,"reps":12,"example":true},
+        {"id":"lmwxw0i8rmwjjc","type":"date","date":"2026-11-11","example":true},
+        {"id":"lmwxw0i8rs0djf","type":"text","text":"Biking Basics New Zealand #13","example":true},
+        {"id":"lmwxw0i8rlo3mg","type":"machine","machineId":"m-chest-press","name":"Chest press","weight":32.5,"sets":3,"reps":10,"example":true},
+        {"id":"lmwxw0i8r0efg7","type":"machine","machineId":"m-shoulder-press","name":"Shoulder press","weight":20,"sets":3,"reps":10,"example":true},
+        {"id":"lmwxw0i8rjgbsr","type":"machine","machineId":"m-seated-row","name":"Seated row","weight":40,"sets":3,"reps":12,"example":true},
+        {"id":"lmwxw0i8rtelot","type":"date","date":"2026-11-14","example":true},
+        {"id":"lmwxw0i8rx060s","type":"text","text":"Biking Basics New Zealand #14","example":true},
+        {"id":"lmwxw0i8r7mnn9","type":"machine","machineId":"m-leg-press","name":"Leg press","weight":75,"sets":3,"reps":12,"example":true},
+        {"id":"lmwxw0i8rngzku","type":"machine","machineId":"m-chest-press","name":"Chest press","weight":35,"sets":3,"reps":10,"example":true},
+        {"id":"lmwxw0i8rm7510","type":"machine","machineId":"m-lat-pulldown","name":"Lat pulldown","weight":45,"sets":3,"reps":12,"example":true},
+        {"id":"lmwxw0i8rgpk0a","type":"date","date":"2026-11-16","example":true},
+        {"id":"lmwxw0i8r8ee4l","type":"text","text":"Biking Basics New Zealand #15","example":true},
+        {"id":"lmwxw0i8r7i4fv","type":"machine","machineId":"m-leg-press","name":"Leg press","weight":80,"sets":3,"reps":12,"example":true},
+        {"id":"lmwxw0i8rcusyv","type":"machine","machineId":"m-shoulder-press","name":"Shoulder press","weight":20,"sets":3,"reps":10,"example":true},
+        {"id":"lmwxw0i8r9y12w","type":"machine","machineId":"m-seated-row","name":"Seated row","weight":40,"sets":3,"reps":12,"example":true},
+        {"id":"lmwxw0ikjsx6y0","type":"date","date":"2026-11-16"},
+        {"id":"lmwxw0ikjclo6t","type":"text","text":"Fietsen 20 min, \"rustig\" & <lekker>"},
+        {"id":"lmwxw0ikjyp30u","type":"machine","machineId":"m-leg-press","name":"Leg press","weight":82.5,"reps":10,"sets":3},
+        {"id":"lmwxw0ikk1owjv","type":"machine","machineId":"m-leg-curl","name":"Leg curl","weight":27.5,"reps":15,"sets":2},
+        {"id":"lmwxw0ikknrspx","type":"machine","machineId":"mmwxw0ikki1k1j","name":"Slee op kunstgras","weight":40,"reps":20,"sets":1},
+        {"id":"lmwxw0ikkrz6op","type":"date","date":"2026-11-26","plan":"Benen & \"billen\""},
+        {"id":"lmwxw0ikl3hihy","type":"machine","machineId":"m-leg-press","name":"Leg press","weight":83,"reps":8,"sets":2},
+        {"id":"lmwxw0ikl7o9rg","type":"plan","machineId":"m-leg-curl","name":"Leg curl"},
+        {"id":"lmwxw0iklige14","type":"plan","machineId":"m-abdominal","name":"Abdominal"}
+      ]
+    },
+    "fitness-notebook.prefs.v1": {"timerOn":true,"restSeconds":120,"kgStep":0.5}
+  }
+}

@@ -13,6 +13,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
+import { test as collector } from '../mutation/pages/collector.js';
 
 export const COVERAGE_DIR = fileURLToPath(new URL('../../reports/coverage/e2e/', import.meta.url));
 export const TODAY = new Date('2026-11-23T10:00:00');
@@ -23,6 +24,15 @@ export const TODAY = new Date('2026-11-23T10:00:00');
  */
 export const RULES = { tag: '@rules' };
 
+/** Gives a page the fixed "today", and returns a list that fills with every error the page has. */
+export async function watchPage(page) {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.clock.install({ time: TODAY });
+  return errors;
+}
+
 /**
  * @typedef {import('@playwright/test').Page} Page
  * @typedef {{ watched: (page: Page) => Promise<Page>, newTab: () => Promise<Page> }} OwnFixtures
@@ -31,7 +41,7 @@ export const RULES = { tag: '@rules' };
  */
 
 /** @type {import('@playwright/test').TestType<TestArgs & OwnFixtures, WorkerArgs>} */
-export const test = base.extend(/** @type {any} */ ({
+const watchedTest = base.extend(/** @type {any} */ ({
   /** Every page this test watches, with the errors each one had. */
   watched: async ({ browserName }, use, testInfo) => {
     const tabs = [];
@@ -44,10 +54,7 @@ export const test = base.extend(/** @type {any} */ ({
       await tab.page.coverage.startJSCoverage({ resetOnNavigation: false });
     };
     const watch = async (page) => {
-      const tab = { page, errors: [], kept: [] };
-      page.on('pageerror', (e) => tab.errors.push(e.message));
-      page.on('console', (m) => { if (m.type() === 'error') tab.errors.push(m.text()); });
-      await page.clock.install({ time: TODAY });
+      const tab = { page, errors: await watchPage(page), kept: [] };
       if (coverage) {
         await page.coverage.startJSCoverage({ resetOnNavigation: false });
         const goto = page.goto.bind(page);
@@ -81,5 +88,8 @@ export const test = base.extend(/** @type {any} */ ({
     await use(async () => watched(await context.newPage()));
   },
 }));
+
+/** The mutation test of the page code (tests/mutation/pages/) collects the tests, to run each many times by itself. */
+export const test = process.env.COLLECT_TESTS ? /** @type {typeof watchedTest} */ (/** @type {unknown} */ (collector)) : watchedTest;
 
 export { expect };

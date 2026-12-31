@@ -15,7 +15,7 @@
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
   testRunner: 'tap',
-  tap: { testFiles: ['tests/unit/*.test.js'] },
+  tap: { testFiles: ['tests/unit/!(random).test.js'] }, // the random ones are slow, and the others notice every mutant without them
   mutate: ['index.html'],
   plugins: ['@stryker-mutator/*', './tests/mutation/ignore-page-blocks.js'],
   ignorers: ['page-blocks'],
