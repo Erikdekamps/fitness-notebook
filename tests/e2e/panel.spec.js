@@ -661,24 +661,24 @@ test('a wheel can start on any number: the first, the second, the last', RULES, 
   }
 });
 
-test('from a very heavy machine to a class: that wheel has far fewer numbers', RULES, async ({ page }) => {
+test('from a very heavy machine to minutes, or a class: that wheel has far fewer numbers', RULES, async ({ page }) => {
   await startWith(page, { ...LEG_DAY, lines: [
     { id: 'd', type: 'date', date: '2026-11-20' },
     { id: 'c', type: 'text', text: 'French Polynesia #3' },
-    { id: 'a', type: 'machine', machineId: 'm-leg-press', name: 'Leg press', weight: 300, sets: 1, reps: 5 },
+    { id: 'a', type: 'machine', machineId: 'm-abdominal', name: 'Abdominal', weight: 300, sets: 1, reps: 5 },
   ] });
   await page.addInitScript(() => localStorage.setItem('fitness-notebook.prefs.v1', JSON.stringify({ kgStep: 0.5 }))); // 601 numbers on the kg wheel
   await openApp(page);
   await addButton(page).click();
   await expectWheel(page, 'Weight in kg', '300');
+  await pick(page, 'Machine', 'Treadmill'); // right above it, so in one go
+  expect(await labels(page)).toEqual(['Cardio', 'min', '']);
   await pick(page, 'Machine', 'French Polynesia');
   await expectWheel(page, 'Class number', '4');
   expect(await labels(page)).toEqual(['Cardio', 'class #', '']);
   await pick(page, 'Class number', '6');
   await expect(page.locator('#rowNext')).toHaveText('French Polynesia #6');
-  await pick(page, 'Machine', 'Treadmill');
-  expect(await labels(page)).toEqual(['Cardio', 'min', '']);
-  await pick(page, 'Machine', 'Leg press');
+  await pick(page, 'Machine', 'Abdominal');
   expect(await labels(page)).toEqual(['Machine', 'kg', 'reps']);
   await expectWheel(page, 'Weight in kg', '300');
 });

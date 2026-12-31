@@ -79,14 +79,16 @@ test('after a line at the bottom the notebook is at the bottom, whatever you wer
   await expect.poll(toBottom).toBe(0);
   await addLine(page, { machine: 'Leg press', kg: '80' });
   await expect.poll(toBottom).toBe(0); // the very bottom
-  const size = page.viewportSize();
-  await page.setViewportSize({ width: size.width, height: 1100 }); // here the page does not have to move for the panel
-  for (const line of [{ text: 'on a high screen' }, { machine: 'Leg press', kg: '80', reps: '9' }]) {
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await addLine(page, line);
+  // Also when the page moved while the panel was open. A phone does that to make room for its keyboard.
+  for (const text of ['Tired', '']) {
+    await page.getByRole('button', { name: 'tap to add a line' }).click();
+    await expect(sheet(page)).toHaveClass(/is-open/);
+    if (text) await page.getByRole('textbox', { name: 'Write your own line' }).fill(text);
+    await page.evaluate(() => window.scrollBy(0, -200));
+    await actionButton(page).click();
+    await expect(sheet(page)).not.toHaveClass(/is-open/);
     await expect.poll(toBottom).toBe(0);
   }
-  await page.setViewportSize(size);
   // A line changed further up stays under your eyes.
   await page.evaluate(() => window.scrollTo(0, 0));
   await row(page, 'line 2').first().click();
