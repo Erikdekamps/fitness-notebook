@@ -7,6 +7,7 @@
  * `FN.notebook = { Notebook }` belongs to <script data-module="notebook">.
  *
  * The blocks that draw the page are skipped here because the browser tests (tests/e2e/) check them.
+ * Those blocks have a mutation test of their own, which runs the browser tests: tests/mutation/pages/.
  */
 import { readFileSync } from 'node:fs';
 import { declareValuePlugin, PluginKind } from '@stryker-mutator/api/plugin';
@@ -30,11 +31,13 @@ function moduleName(program) {
   return null;
 }
 
+/** Whether a program (one <script> block) is logic: marked `data-testable`. */
+export const isLogic = (program) => TESTABLE.has(moduleName(program) ?? '');
+
 const pageBlocks = {
   shouldIgnore(path) {
-    if (!path.isProgram()) return undefined;
-    const name = moduleName(path);
-    return name && TESTABLE.has(name) ? undefined : `draws the page (block "${name ?? 'no name'}"): checked by the browser tests`;
+    if (!path.isProgram() || isLogic(path)) return undefined;
+    return `draws the page (block "${moduleName(path) ?? 'no name'}"): checked by the browser tests`;
   },
 };
 
