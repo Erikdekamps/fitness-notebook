@@ -147,7 +147,7 @@ jobs:
   page-bugs:
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 75 # ten minutes, or fifty when noticed-by.json does not help (tests/mutation/pages/hints.js)
     strategy:
       fail-fast: false # each part lists its own bugs that nobody noticed
       matrix:
@@ -193,12 +193,14 @@ jobs:
           SHARD: ${{ matrix.part }}/8
           WORKERS: 4 # a GitHub runner has 4 CPUs
 
-      - name: Keep the list of bugs nobody noticed
+      - name: Keep the list of bugs nobody noticed, and which test noticed which
         if: ${{ !cancelled() && steps.changed.outputs.yes }}
         uses: actions/upload-artifact@v7
         with:
           name: page-bugs-${{ matrix.part }}
-          path: reports/mutation-pages/*.json
+          path: |
+            reports/mutation-pages/*.json
+            tests/mutation/pages/noticed-by.json
           retention-days: 14
           overwrite: true
 
