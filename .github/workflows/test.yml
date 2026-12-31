@@ -1,31 +1,39 @@
-# Runs every test level on every pull request. All of them must pass.
-# The four jobs run at the same time, so a pull request waits for the slowest one, not for all of them in a row.
+# Everything a pull request has to pass. Green means: merge it, there is nothing left to look at.
+# The jobs run at the same time, so a pull request waits for the slowest one, not for all of them in a row.
 #
-#   checks             lint > types > unit tests > CRAP check of the logic > mutation tests, one after the other.
-#                      When one fails, nothing after it in this job runs.
+#   logic              lint > types > unit tests > the same on other days > CRAP check of the logic > mutation tests,
+#                      one after the other. When one fails, nothing after it in this job runs.
 #   browser (chrome)   desktop and phone in Chrome, then the CRAP check of every function
 #                      (it needs the coverage of both)
 #   browser (safari)   desktop Safari
 #   browser (iphone)   phone Safari
+#   page bugs (1-8)    plants every possible bug in the code that draws the page: does a browser test notice it?
+#                      (tests/mutation/pages/)
+#   screens            does any screen look different from main? (tests/screens/)
+#   like main          does everything main's own tests promise still work, and do saved notebooks survive
+#                      the update, and going back? (tests/like-main/)
+#   checks             passes only when all of the above did. Branch protection requires this one, and the browsers.
 #
-# Branch protection requires each of these four checks.
+# "screens" and "like main" fail on every difference. When it is on purpose, a label on the pull request says so;
+# on-purpose.yml then runs them again.
 #
-# Not run on main: there the deploy workflow runs the unit tests first
-# and does not publish when they fail.
+# The deploy (pages.yml) runs logic and browser once more on main, before anything goes live: two pull requests
+# can each be fine and still break something together.
 name: Test
 
 on:
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: test-${{ github.head_ref }}
+  group: test-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  checks:
+  logic:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -50,23 +58,30 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Unit tests on other days and in other places
+        run: npm run test:clocks
+
       # No browser coverage here, so only the logic blocks are scored. browser (chrome) scores them all.
       - name: CRAP check (unit coverage)
         run: npm run test:crap
 
+      # Tests the tests, not the app: on main there is nothing new to learn from it.
       - name: Mutation tests
+        if: ${{ github.event_name == 'pull_request' }}
         run: npm run test:mutation
 
       - name: Keep the mutation report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@v7
         with:
           name: mutation-report
           path: reports/mutation/
           retention-days: 14
+          overwrite: true # a job can run again
 
   # Playwright projects (playwright.config.js) split over three jobs of about the same length,
   # each with only the browser it needs. When one fails, the others stop: the run has failed already.
+  # They run on _site/, the very files the deploy publishes.
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -98,28 +113,18 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Playwright version
-        id: playwright
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      # The browser itself is kept between runs; the system libraries it needs are installed every time.
-      - name: Keep the browser between runs
-        id: browser-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ matrix.browser }}
-
       - name: Install ${{ matrix.browser }}
-        if: steps.browser-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+        uses: ./.github/actions/browser
+        with:
+          browser: ${{ matrix.browser }}
 
-      - name: Install what ${{ matrix.browser }} needs
-        if: steps.browser-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps ${{ matrix.browser }}
+      - name: Build the site
+        run: npm run site
 
       - name: Browser tests
         run: npx playwright test ${{ matrix.projects }}
+        env:
+          APP_ROOT: _site
 
       # Each Chrome project runs a few lines the other never runs (touch on the phone, mouse on the desktop),
       # so this needs both, and only runs here.
@@ -136,3 +141,252 @@ jobs:
             reports/e2e/
             reports/crap/
           retention-days: 14
+          overwrite: true
+
+  page-bugs:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # each part lists its own bugs that nobody noticed
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    name: page bugs (${{ matrix.part }})
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the pull request merged into main, and main itself
+
+      # Which bugs there are, and which tests notice them, only depends on these.
+      - name: Is there anything to test?
+        id: changed
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- index.html tests/e2e tests/mutation playwright.config.js package.json package-lock.json; then
+            echo "The app and its browser tests are the same as on main: nothing to test."
+          else
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node
+        if: ${{ steps.changed.outputs.yes }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        if: ${{ steps.changed.outputs.yes }}
+        run: npm ci
+
+      - name: Install chromium
+        if: ${{ steps.changed.outputs.yes }}
+        uses: ./.github/actions/browser
+        with:
+          browser: chromium
+
+      - name: Plant bugs in the page code, one at a time
+        if: ${{ steps.changed.outputs.yes }}
+        run: npm run test:mutation:pages
+        env:
+          SHARD: ${{ matrix.part }}/8
+          WORKERS: 4 # a GitHub runner has 4 CPUs
+          TRIES: 20
+
+      - name: Keep the list of bugs nobody noticed
+        if: ${{ !cancelled() && steps.changed.outputs.yes }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: page-bugs-${{ matrix.part }}
+          path: reports/mutation-pages/*.json
+          retention-days: 14
+          overwrite: true
+
+  # How every main screen looks on an iPhone, next to main. See tests/screens/README.md.
+  #
+  #   1. Screenshots of main and of the pull request, on this runner, and the comparison (npm run test:screens).
+  #   2. The pictures go on the branch pr-screenshots; one comment on the pull request shows them.
+  #      Not for Dependabot or a fork: GitHub gives those no right to write.
+  #   3. Fails when a screen looks different, unless the label "looks changed on purpose" is on.
+  screens:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write       # the pictures, on the branch pr-screenshots
+      pull-requests: write  # the comment and the label
+      issues: write         # the comment (a pull request comment is an issue comment)
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      LABEL: looks changed on purpose
+      CAN_WRITE: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the pull request merged into main, and main itself
+
+      - name: Is it on purpose?
+        id: label
+        uses: ./.github/actions/on-purpose
+        with:
+          label: ${{ env.LABEL }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install webkit
+        uses: ./.github/actions/browser
+        with:
+          browser: webkit
+
+      - name: Screenshots, compared with main
+        id: check
+        continue-on-error: true # the comment comes first; the last step fails the check
+        env:
+          BASE_REF: HEAD^1
+        run: npm run test:screens
+
+      - name: Put the pictures on the branch pr-screenshots
+        id: publish
+        if: ${{ env.CAN_WRITE == 'true' && hashFiles('reports/screens/summary.json') != '' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          dir="$RUNNER_TEMP/pr-screenshots"
+          if git fetch --depth 1 origin pr-screenshots; then
+            git worktree add --detach "$dir" FETCH_HEAD
+          else
+            git worktree add --orphan -b pr-screenshots "$dir"
+          fi
+          target="$dir/pr-$PR/$HEAD_SHA"
+          mkdir -p "$target"
+          cp -r reports/screens/base reports/screens/head "$target"/ 2>/dev/null || true
+          cd "$dir"
+          git add -A
+          git commit -q -m "Screenshots of pull request #$PR at ${HEAD_SHA::7}" || true
+          for attempt in 1 2 3 4; do
+            git push -q origin HEAD:pr-screenshots && break
+            sleep $((attempt * 3))
+            git fetch -q origin pr-screenshots && git rebase -q FETCH_HEAD
+          done
+          echo "url=https://raw.githubusercontent.com/${{ github.repository }}/$(git rev-parse HEAD)/pr-$PR/$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Comment on the pull request
+        if: ${{ steps.publish.outputs.url != '' }}
+        run: |
+          node tests/screens/comment.js "${{ steps.publish.outputs.url }}" "${{ steps.label.outputs.approved }}" > "$RUNNER_TEMP/comment.md"
+          bash .github/comment.sh '<!-- screenshot-check -->' "$RUNNER_TEMP/comment.md"
+
+      - name: Keep the screenshots and the diffs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens
+          path: |
+            reports/screens/
+            !reports/screens/base-app/
+          retention-days: 14
+          overwrite: true
+
+      - name: Fail when a screen looks different and that is not on purpose
+        if: ${{ steps.check.outcome != 'success' && steps.label.outputs.approved == '' }}
+        run: |
+          echo "::error::A screen looks different from main. When that is on purpose, add the label '$LABEL'."
+          exit 1
+
+  # Main's own tests on the app of the pull request, and a notebook handed over between the two. See tests/like-main/README.md.
+  # Fails when something works differently, unless the label "works differently on purpose" is on.
+  like-main:
+    if: ${{ github.event_name == 'pull_request' }}
+    name: like main
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write  # the comment and the label
+      issues: write         # the comment (a pull request comment is an issue comment)
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      LABEL: works differently on purpose
+      CAN_WRITE: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the pull request merged into main, and main itself
+
+      - name: Is it on purpose?
+        id: label
+        uses: ./.github/actions/on-purpose
+        with:
+          label: ${{ env.LABEL }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install chromium
+        uses: ./.github/actions/browser
+        with:
+          browser: chromium
+
+      - name: Main's tests on this version
+        id: check
+        continue-on-error: true # the comment comes first; the last step fails the check
+        env:
+          BASE_REF: HEAD^1
+        run: npm run test:like-main
+
+      # Only when there is something to say, now or before: green needs no comment.
+      - name: Comment on the pull request
+        if: ${{ env.CAN_WRITE == 'true' && hashFiles('reports/like-main/summary.json') != '' }}
+        run: |
+          node tests/like-main/comment.js "${{ steps.label.outputs.approved }}" > "$RUNNER_TEMP/comment.md"
+          bash .github/comment.sh '<!-- like-main-check -->' "$RUNNER_TEMP/comment.md" ${{ steps.check.outcome == 'success' && 'only-update' || '' }}
+
+      - name: Keep the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: like-main
+          path: reports/like-main/*.json
+          retention-days: 14
+          overwrite: true
+
+      - name: Fail when something works differently and that is not on purpose
+        if: ${{ steps.check.outcome != 'success' && steps.label.outputs.approved == '' }}
+        run: |
+          echo "::error::Something that works on main works differently here. When that is on purpose, add the label '$LABEL'."
+          exit 1
+
+  # The one that counts. A skipped or cancelled job is no pass: GitHub would count a skipped check as green.
+  checks:
+    if: ${{ always() }}
+    needs: [logic, browser, page-bugs, screens, like-main]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Did everything pass?
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          # On main the jobs that compare a pull request with main have nothing to do.
+          MAY_SKIP: ${{ github.event_name != 'pull_request' }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"'
+          echo "$NEEDS" | jq -e --argjson skip "$MAY_SKIP" 'all(.[]; .result == "success" or ($skip and .result == "skipped"))' > /dev/null ||
+            { echo "::error::Not everything passed: see the other checks."; exit 1; }

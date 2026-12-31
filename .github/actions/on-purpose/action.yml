@@ -1,0 +1,36 @@
+# Whether a label on the pull request says that a difference is on purpose. It is read now, not taken from the event that
+# started the run: that one is from before the label.
+#
+# A label is about what was there when somebody looked. A new push can bring new differences, so it takes the label off.
+# Only the first time the check runs for that push: a label that is on after that was put on for it.
+#
+# Needs in the environment: GH_TOKEN and PR, the number of the pull request.
+name: On purpose
+description: Whether a label on the pull request says that a difference is on purpose
+inputs:
+  label:
+    description: The name of the label
+    required: true
+outputs:
+  approved:
+    description: '"approved" when the label is on, else nothing'
+    value: ${{ steps.read.outputs.approved }}
+runs:
+  using: composite
+  steps:
+    - name: Is the label on?
+      id: read
+      shell: bash
+      env:
+        LABEL: ${{ inputs.label }}
+        ACTION: ${{ github.event.action }}
+      run: |
+        labels="repos/$GITHUB_REPOSITORY/issues/$PR/labels"
+        if [ "$ACTION" = synchronize ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+          # Dependabot and a fork may not change a label: then it stays on, and counts for nothing until it is put on again.
+          gh api -X DELETE "$labels/$(jq -rn --arg label "$LABEL" '$label | @uri')" --silent 2> /dev/null || true
+          echo "A new push: look again before you put '$LABEL' on."
+        elif gh api "$labels" --jq '.[].name' | grep -qxF "$LABEL"; then
+          echo "approved=approved" >> "$GITHUB_OUTPUT"
+          echo "The label '$LABEL' is on: a difference is on purpose."
+        fi

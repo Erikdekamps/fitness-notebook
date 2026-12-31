@@ -1,0 +1,32 @@
+# Installs a browser for Playwright. The browser itself is kept between runs; the system libraries it needs
+# are installed every time.
+name: Browser
+description: Installs a browser for Playwright, from the cache when it can
+inputs:
+  browser:
+    description: chromium or webkit
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Playwright version
+      id: playwright
+      shell: bash
+      run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+    - name: Keep the browser between runs
+      id: cache
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ inputs.browser }}
+
+    - name: Install ${{ inputs.browser }}
+      if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: npx playwright install --with-deps ${{ inputs.browser }}
+
+    - name: Install what ${{ inputs.browser }} needs
+      if: ${{ steps.cache.outputs.cache-hit == 'true' }}
+      shell: bash
+      run: npx playwright install-deps ${{ inputs.browser }}
