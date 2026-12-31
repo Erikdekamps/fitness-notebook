@@ -192,6 +192,8 @@ test('change a date: tap it, pick another day, then Save', async ({ page }) => {
   await pick(page, 'Day', '22');
   await actionButton(page).click();
   await expect(page.locator('#lines .row--date').last()).toHaveText(/22\/11/);
+  await row(page, 'Seated row').click(); // the panel is done: everything can be tapped again
+  await expect(sheet(page)).toHaveClass(/is-open/);
 });
 
 test('a new date: tap outside the panel, and no date is written', async ({ page }) => {

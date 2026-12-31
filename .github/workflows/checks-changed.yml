@@ -1,0 +1,57 @@
+# The checks decide what gets merged without anyone looking. So a pull request that changes the checks themselves,
+# and with them what "green" means, needs a yes: the label "checks changed on purpose".
+#
+# This runs the version on main (pull_request_target), so a pull request cannot take it out or change it for itself.
+# That is also why it never runs anything from the pull request: it only reads which files that changes.
+#
+# A new version of an action (Dependabot) is no change of a check: a "uses:" line may change.
+name: Checks changed
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: write # the comment and the label
+  issues: write        # the comment (a pull request comment is an issue comment)
+
+concurrency:
+  group: checks-changed-${{ github.event.pull_request.number }}
+
+jobs:
+  same-checks:
+    name: same checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      LABEL: checks changed on purpose
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+
+      - name: Is it on purpose?
+        id: label
+        uses: ./.github/actions/on-purpose
+        with:
+          label: ${{ env.LABEL }}
+
+      - name: Did the checks change?
+        id: changed
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate | jq -s add > "$RUNNER_TEMP/files.json"
+          node tests/like-main/same-checks.js "$RUNNER_TEMP/files.json" "${{ steps.label.outputs.approved }}" > "$RUNNER_TEMP/comment.md" || echo "yes=true" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/comment.md"
+
+      # Dependabot and a fork may not write here; they still get the red or green.
+      - name: Comment on the pull request
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+        run: bash .github/comment.sh '<!-- checks-changed -->' "$RUNNER_TEMP/comment.md" ${{ steps.changed.outputs.yes != 'true' && 'only-update' || '' }}
+
+      - name: Fail when the checks changed and that is not on purpose
+        if: ${{ steps.changed.outputs.yes && steps.label.outputs.approved == '' }}
+        run: |
+          echo "::error::This pull request changes the checks themselves. When that is on purpose, add the label '$LABEL'."
+          exit 1

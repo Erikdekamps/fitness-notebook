@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { load } from './load.js';
 
 const { MachineList } = load('machineList');
@@ -17,6 +18,16 @@ test('the list: 148 machines A to Z, every name once, every id once', () => {
   assert.equal(new Set(LISTED.map((n) => n.toLowerCase())).size, 148);
   assert.equal(new Set(LISTED.map(MachineList.idFor)).size, 148);
   assert.ok(!LISTED.includes('Dumbbells')); // a new notebook gets it too, but it works nothing in particular
+});
+
+test('the list: a machine that was ever in it still is, by its name then: people have their weights on it', () => {
+  const folder = new URL('../e2e/old-notebooks/', import.meta.url);
+  const saved = readdirSync(folder).map((file) => JSON.parse(readFileSync(new URL(file, folder), 'utf8')).storage['fitness-notebook.v1']);
+  // A machine of the list has an id made of its name; Dumbbells never was in the list; one of your own has a random id.
+  const listed = saved.flatMap((notebook) => notebook.machines).filter((m) => m.id.startsWith('m-') && m.name !== 'Dumbbells');
+  assert.ok(new Set(listed.map((m) => m.name)).size >= 148);
+  // Renamed? Then the old name goes in OTHER_NAMES. By the name only, for the id a machine gets now comes from its new name.
+  assert.deepEqual(listed.filter((m) => !MachineList.nameFor(m.name)), []);
 });
 
 test('the list: names are clean, and short enough for the machine wheel', () => {

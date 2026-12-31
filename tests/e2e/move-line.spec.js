@@ -32,9 +32,14 @@ test('a line never leaves its day: dragged above the date, it stops at the top',
 test('a date cannot be picked up', async ({ page, isMobile }) => {
   const date = page.locator('#lines .row--date').last();
   const before = await rows(page).allTextContents();
+  await date.evaluate((el) => {
+    const seen = /** @type {any} */ (window).seen = [];
+    new MutationObserver(() => seen.push(el.className)).observe(el, { attributeFilter: ['class'] });
+  });
   await holdAndDrag(page, date, row(page, seatedRow), { touch: isMobile });
   await page.keyboard.press('Escape'); // in case the hold ended as a tap on the date
   expect(await rows(page).allTextContents()).toEqual(before);
+  expect(await page.evaluate(() => /** @type {any} */ (window).seen.join())).not.toMatch(/is-moving/); // not for a moment either
 });
 
 test('a quick tap still opens the line', async ({ page }) => {

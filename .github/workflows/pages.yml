@@ -1,11 +1,12 @@
 # Publishes the app (index.html and its font) and the design screens to GitHub Pages
 # every time main changes.
 #
-# Three jobs in a chain: test -> build -> deploy.
-# Each one only starts when the one before it succeeded,
-# so a failing test means nothing is built and nothing goes live.
-# The test job runs only the quick unit tests: every pull request already had to pass all
-# test levels (the required "test" check in test.yml) before it could be merged.
+# Four jobs in a chain: test -> build -> deploy -> live.
+# Each one only starts when the one before it succeeded, so a failing test means nothing is built and nothing goes live.
+#
+# test runs the app's tests once more (test.yml), on main as it is now. Every pull request passed them already, but
+# on its own: two of them can each be fine and still break something together. What is live then stays as it was.
+# live opens the site after the deploy, and checks that the new version is there and works.
 name: Deploy to GitHub Pages
 
 on:
@@ -25,19 +26,12 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check out the repo
-        uses: actions/checkout@v7
-
-      - name: Set up Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-
-      - name: Unit tests
-        run: npm test
+    # The jobs of test.yml that write a comment do not run here, but GitHub wants their rights to be given all the same.
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    uses: ./.github/workflows/test.yml
 
   build:
     needs: test
@@ -49,22 +43,8 @@ jobs:
       - name: Set up Pages
         uses: actions/configure-pages@v6
 
-      - name: Collect the site
-        run: |
-          mkdir _site
-          cp index.html _site/
-          cp -r fonts _site/fonts
-          cp -r design _site/design
-
-      # GitHub Pages lets browsers keep a file for 10 minutes, and a browser may keep the font longer.
-      # Its address gets ?v= and a hash of its content, so a browser fetches it again only when it changed.
-      # index.html itself has no address to change: it can stay old up to those 10 minutes.
-      - name: An address that changes with the content of the font
-        run: |
-          font=$(sha256sum fonts/caveat-latin.woff2 | cut -c1-12)
-          sed -i "s|url(\"fonts/caveat-latin.woff2\")|url(\"fonts/caveat-latin.woff2?v=$font\")|" _site/index.html
-          # Stop when the line moved and was not changed, instead of publishing without it.
-          grep -q "caveat-latin.woff2?v=$font" _site/index.html
+      - name: Build the site
+        run: node tests/site/build.js
 
       - name: Upload the site
         uses: actions/upload-pages-artifact@v5
@@ -80,7 +60,41 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
+
+  live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install webkit
+        uses: ./.github/actions/browser
+        with:
+          browser: webkit
+
+      - name: Build the site again, to compare with
+        run: npm run site
+
+      - name: Is the new version live, and does it work there?
+        run: npm run test:live
+        env:
+          LIVE_URL: ${{ needs.deploy.outputs.url }}

@@ -1,0 +1,836 @@
+[
+  {
+    "block": "dom",
+    "code": "return () => { if («queued») return;",
+    "becomes": "false",
+    "reason": "The same work is done twice in one frame, to the same end."
+  },
+  {
+    "block": "dom",
+    "code": "if (queued) return; queued = «true»;",
+    "becomes": "false",
+    "reason": "The same work is done twice in one frame, to the same end."
+  },
+  {
+    "block": "dom",
+    "code": "function isOtherButton(e) { return «e.pointerType === 'mouse'» && e.button !== 0;",
+    "becomes": "true",
+    "reason": "A finger always says button 0, as the main button of a mouse does."
+  },
+  {
+    "block": "dom",
+    "code": "link.download = fileName; «document.body.appendChild(link);»",
+    "becomes": ";",
+    "reason": "Chrome also downloads from a link that is not on the page; older browsers do not."
+  },
+  {
+    "block": "toast",
+    "code": "hide() { «clearTimeout(this.timer);»",
+    "becomes": ";",
+    "reason": "The timer that is left hides a message that is away already; a next message stops it first."
+  },
+  {
+    "block": "lineInput",
+    "code": "}); document.addEventListener('pointerdown', this.onPointerDownOutside, «true»);",
+    "becomes": "false",
+    "reason": "The touch gets to the page either way: nothing on its way there stops it."
+  },
+  {
+    "block": "lineInput",
+    "code": "const end = this.el.value.length; «this.el.setSelectionRange(end, end);»",
+    "becomes": ";",
+    "reason": "The browsers of today put the cursor after a text the app wrote by themselves."
+  },
+  {
+    "block": "lineInput",
+    "code": "if (!action) return; «e.preventDefault();»",
+    "becomes": ";",
+    "reason": "Enter and Escape do nothing by themselves in a field without a form."
+  },
+  {
+    "block": "lineInput",
+    "code": "close() { if («this.closed») return;",
+    "becomes": "false",
+    "reason": "Closing twice draws the same name twice."
+  },
+  {
+    "block": "lineInput",
+    "code": "this.closed = true; document.removeEventListener(«'pointerdown'», this.onPointerDownOutside, true);",
+    "becomes": "\"\"",
+    "reason": "The listener that stays behind takes the focus from a field that is gone: nothing."
+  },
+  {
+    "block": "lineInput",
+    "code": "this.closed = true; document.removeEventListener('pointerdown', this.onPointerDownOutside, «true»);",
+    "becomes": "false",
+    "reason": "The listener that stays behind takes the focus from a field that is gone: nothing."
+  },
+  {
+    "block": "wheel",
+    "code": "this.onSettle = onSettle; this.items = «[]»;",
+    "becomes": "[\"Stryker was here\"]",
+    "reason": "A wheel gets its items before anything looks at them."
+  },
+  {
+    "block": "wheel",
+    "code": "this.items = []; this.current = «-1»;",
+    "becomes": "+1",
+    "reason": "A wheel gets its items, and its place, before anything looks at it."
+  },
+  {
+    "block": "wheel",
+    "code": "this.drag = null; this.swallowClick = «false»;",
+    "becomes": "true",
+    "reason": "Every press sets it before its click comes."
+  },
+  {
+    "block": "wheel",
+    "code": "this.current = -1; if («this.align === 'left'») this.fitText();",
+    "becomes": "true",
+    "reason": "Numbers always fit, so there is nothing to make smaller."
+  },
+  {
+    "block": "wheel",
+    "code": "setIndex(index, smooth) { const top = clamp(index, 0, «this.items.length - 1») * WHEEL_ITEM_PX;",
+    "becomes": "this.items.length + 1",
+    "reason": "The browser scrolls no further than the last item either."
+  },
+  {
+    "block": "wheel",
+    "code": "const normal = parseFloat(getComputedStyle(el).fontSize); for (const node of nodes.filter((n) => «n.scrollWidth > n.clientWidth»)) {",
+    "becomes": "true",
+    "reason": "A name that fits is looked at once more, and left as it is."
+  },
+  {
+    "block": "wheel",
+    "code": "const normal = parseFloat(getComputedStyle(el).fontSize); for (const node of nodes.filter((n) => «n.scrollWidth > n.clientWidth»)) {",
+    "becomes": "n.scrollWidth >= n.clientWidth",
+    "reason": "A name that fits is looked at once more, and left as it is."
+  },
+  {
+    "block": "wheel",
+    "code": "const normal = parseFloat(getComputedStyle(el).fontSize); for (const node of «nodes.filter((n) => n.scrollWidth > n.clientWidth)») {",
+    "becomes": "nodes",
+    "reason": "A name that fits is looked at once more, and left as it is."
+  },
+  {
+    "block": "wheel",
+    "code": "for (const node of nodes.filter((n) => n.scrollWidth > n.clientWidth)) { for (let size = «normal - 1»; size >= 12 && node.scrollWidth > node.clientWidth; size--) node.style.fontSize = `${size}px`;",
+    "becomes": "normal + 1",
+    "reason": "One size up does not fit either, so it comes down to the same size."
+  },
+  {
+    "block": "wheel",
+    "code": "sync(silent) { if («!this.items.length») return;",
+    "becomes": "false",
+    "reason": "A wheel gets its items before it can turn."
+  },
+  {
+    "block": "wheel",
+    "code": "for (const i of this.styled) { if («i >= first && i <= last») continue;",
+    "becomes": "false",
+    "reason": "Items this far away are out of sight, and those in sight get their size again right after."
+  },
+  {
+    "block": "wheel",
+    "code": "for (const i of this.styled) { if («i >= first» && i <= last) continue;",
+    "becomes": "i > first",
+    "reason": "Items this far away are out of sight, and those in sight get their size again right after."
+  },
+  {
+    "block": "wheel",
+    "code": "for (const i of this.styled) { if (i >= first && «i <= last») continue;",
+    "becomes": "true",
+    "reason": "Items this far away are out of sight, and those in sight get their size again right after."
+  },
+  {
+    "block": "wheel",
+    "code": "for (const i of this.styled) { if (i >= first && «i <= last») continue;",
+    "becomes": "i < last",
+    "reason": "Items this far away are out of sight, and those in sight get their size again right after."
+  },
+  {
+    "block": "wheel",
+    "code": "for (const i of this.styled) { if (i >= first && «i <= last») continue;",
+    "becomes": "i > last",
+    "reason": "Items this far away are out of sight, and those in sight get their size again right after."
+  },
+  {
+    "block": "wheel",
+    "code": "const node = this.itemAt(i); node.style.transform = «''»;",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "Items this far away are out of sight, and those in sight get their size again right after."
+  },
+  {
+    "block": "wheel",
+    "code": "node.style.transform = ''; node.style.opacity = «''»;",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "Items this far away are out of sight, and those in sight get their size again right after."
+  },
+  {
+    "block": "wheel",
+    "code": "node.classList.remove('is-current'); «this.styled.delete(i);»",
+    "becomes": ";",
+    "reason": "Taking the size off twice changes nothing."
+  },
+  {
+    "block": "wheel",
+    "code": "settle() { «clearTimeout(this.settleTimer);»",
+    "becomes": ";",
+    "reason": "Settling twice on the same item changes nothing."
+  },
+  {
+    "block": "wheel",
+    "code": "this.sync(false); if («this.onSettle») this.onSettle(this.current);",
+    "becomes": "true",
+    "reason": "Every wheel has one: the panel gives it."
+  },
+  {
+    "block": "wheel",
+    "code": "this.settleTimer = setTimeout(() => this.settle(), 160); }, «{ passive: true }»);",
+    "becomes": "{}",
+    "reason": "Only a hint for the browser: this listener never stops the scroll."
+  },
+  {
+    "block": "wheel",
+    "code": "this.settleTimer = setTimeout(() => this.settle(), 160); }, { passive: «true» });",
+    "becomes": "false",
+    "reason": "Only a hint for the browser: this listener never stops the scroll."
+  },
+  {
+    "block": "wheel",
+    "code": "}, { passive: true }); el.addEventListener(«'scrollend'», () => this.settle());",
+    "becomes": "\"\"",
+    "reason": "The timer does the same a moment later."
+  },
+  {
+    "block": "wheel",
+    "code": "}, { passive: true }); el.addEventListener('scrollend', «() => this.settle()»);",
+    "becomes": "() => undefined",
+    "reason": "The timer does the same a moment later."
+  },
+  {
+    "block": "wheel",
+    "code": "if (this.swallowClick) { this.swallowClick = «false»;",
+    "becomes": "true",
+    "reason": "Every press sets it before its click comes."
+  },
+  {
+    "block": "wheel",
+    "code": "}); for (const type of [«'pointerup'», 'pointercancel', 'lostpointercapture']) {",
+    "becomes": "\"\"",
+    "reason": "The browser says lostpointercapture right after it, which does the same."
+  },
+  {
+    "block": "wheel",
+    "code": "}); for (const type of ['pointerup', «'pointercancel'», 'lostpointercapture']) {",
+    "becomes": "\"\"",
+    "reason": "The browser says lostpointercapture right after it, which does the same."
+  },
+  {
+    "block": "wheel",
+    "code": "}); for (const type of ['pointerup', 'pointercancel', «'lostpointercapture'»]) {",
+    "becomes": "\"\"",
+    "reason": "The browser says pointerup or pointercancel right before it, which does the same."
+  },
+  {
+    "block": "wheel",
+    "code": "this.el.classList.remove('is-dragging'); this.setIndex(Math.round(this.el.scrollTop / WHEEL_ITEM_PX), «true»);",
+    "becomes": "false",
+    "reason": "It jumps the last few pixels to its item instead of gliding."
+  },
+  {
+    "block": "wheel",
+    "code": "this.styleAround(first, last, position, index); if («index !== this.current») this.pick(index, silent);",
+    "becomes": "true",
+    "reason": "It says once more what it says already."
+  },
+  {
+    "block": "wheel",
+    "code": "const item = under && /** @type {HTMLElement} */ (under.closest('.wheel-item')); return «item && el.contains(item)» ? item : null;",
+    "becomes": "true",
+    "reason": "Between two wheels is more room than a tap may tremble."
+  },
+  {
+    "block": "wheel",
+    "code": "const item = under && /** @type {HTMLElement} */ (under.closest('.wheel-item')); return «item && el.contains(item)» ? item : null;",
+    "becomes": "item || el.contains(item)",
+    "reason": "Between two wheels is more room than a tap may tremble."
+  },
+  {
+    "block": "sheet",
+    "code": "setActionLabel(text) { if («this.config») this.action.textContent = text;",
+    "becomes": "true",
+    "reason": "A closed panel gets its words when it opens."
+  },
+  {
+    "block": "sheet",
+    "code": "open(cfg) { «this.close();»",
+    "becomes": ";",
+    "reason": "Every way to a next panel closes the one before it first."
+  },
+  {
+    "block": "sheet",
+    "code": "`<p>${escapeHtml(info.note)}</p>` : «''»;",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "That part of the panel is hidden then."
+  },
+  {
+    "block": "sheet",
+    "code": "fillText(text) { const { value = «''», placeholder = '', label = 'Write your own line' } = text || {};",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "The text field is hidden then."
+  },
+  {
+    "block": "sheet",
+    "code": "fillText(text) { const { value = '', placeholder = «''», label = 'Write your own line' } = text || {};",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "The text field is hidden then."
+  },
+  {
+    "block": "sheet",
+    "code": "fillArea(area) { const { placeholder = «''», label = '' } = area || {};",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "The big field is hidden then."
+  },
+  {
+    "block": "sheet",
+    "code": "fillArea(area) { const { placeholder = '', label = «''» } = area || {};",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "The big field is hidden then."
+  },
+  {
+    "block": "sheet",
+    "code": "el.style.gridTemplateColumns = cfg.columns; el.style.justifyContent = cfg.center ? 'center' : «''»;",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "No browser knows that word, so nothing changes; and columns that fill the panel cannot be centred."
+  },
+  {
+    "block": "sheet",
+    "code": "setLabels(labels) { this.labels.innerHTML = labels.map((l) => `<span${l.left ? ' class=\"is-left\"' : «''»}>${escapeHtml(l.text)}</span>`).join('');",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "A word in the tag that means nothing to a browser."
+  },
+  {
+    "block": "sheet",
+    "code": "close() { if («!this.config») return null;",
+    "becomes": "false",
+    "reason": "Closing what is closed changes nothing."
+  },
+  {
+    "block": "sheet",
+    "code": "this.behind.forEach((el) => { el.inert = false; }); if («this.el.contains(document.activeElement)») /** @type {HTMLElement} */ (document.activeElement).blur();",
+    "becomes": "true",
+    "reason": "While a panel is open nothing outside it has the focus."
+  },
+  {
+    "block": "sheet",
+    "code": "this.updateTyping(); if (this.config && this.config.onChange) this.config.onChange(«-1»);",
+    "becomes": "+1",
+    "reason": "Nobody asks which one it was."
+  },
+  {
+    "block": "sheet",
+    "code": "if (Decide.fieldKey(e) !== 'submit') return; «e.preventDefault();»",
+    "becomes": ";",
+    "reason": "Enter does nothing by itself in a field without a form."
+  },
+  {
+    "block": "sheet",
+    "code": "if (!action) return; «e.preventDefault();»",
+    "becomes": ";",
+    "reason": "Escape, and Enter on a wheel, do nothing by themselves."
+  },
+  {
+    "block": "sheet",
+    "code": "if (!scrolls && !e.target.closest('.wheel, .sheet-area')) e.preventDefault(); }, «{ passive: false }»);",
+    "becomes": "{}",
+    "reason": "Only a listener on the whole page is passive by itself, so this one is not either way."
+  },
+  {
+    "block": "sheet",
+    "code": "}, { passive: false }); this.backdrop.addEventListener('touchmove', (e) => e.preventDefault(), «{ passive: false }»);",
+    "becomes": "{}",
+    "reason": "Only a listener on the whole page is passive by itself, so this one is not either way."
+  },
+  {
+    "block": "sheet",
+    "code": "this.backdrop.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false }); this.backdrop.addEventListener('wheel', (e) => e.preventDefault(), «{ passive: false }»);",
+    "becomes": "{}",
+    "reason": "Only a listener on the whole page is passive by itself, so this one is not either way."
+  },
+  {
+    "block": "sheet",
+    "code": "const field = document.activeElement; if («field === this.areaField || field === this.textField») field.scrollIntoView({ block: 'nearest' });",
+    "becomes": "true",
+    "reason": "Anything else that has the focus is in view already."
+  },
+  {
+    "block": "sheet",
+    "code": "const field = document.activeElement; if (field === this.areaField || field === this.textField) field.scrollIntoView(«{ block: 'nearest' }»);",
+    "becomes": "{}",
+    "reason": "The field is in view either way, only higher up."
+  },
+  {
+    "block": "sheet",
+    "code": "const targets = { wheel: wheels.map((wheel) => wheel.el)[0], text: this.textField, area: this.areaField, action: this.action }; targets[first].focus(«{ preventScroll: true }»);",
+    "becomes": "{}",
+    "reason": "The panel is fixed to the screen, so Chrome has nothing to scroll to. This is for a browser that moves the page all the same."
+  },
+  {
+    "block": "sheet",
+    "code": "const targets = { wheel: wheels.map((wheel) => wheel.el)[0], text: this.textField, area: this.areaField, action: this.action }; targets[first].focus({ preventScroll: «true» });",
+    "becomes": "false",
+    "reason": "The panel is fixed to the screen, so Chrome has nothing to scroll to. This is for a browser that moves the page all the same."
+  },
+  {
+    "block": "sheet",
+    "code": "const scrolls = this.el.scrollHeight > this.el.clientHeight; if (!scrolls && !e.target.closest('.wheel, .sheet-area')) «e.preventDefault();»",
+    "becomes": ";",
+    "reason": "overscroll-behavior in the CSS keeps the paper still in Chrome. This is for a browser in which that does not work for a panel with nothing to scroll."
+  },
+  {
+    "block": "sheet",
+    "code": "const scrolls = this.el.scrollHeight > this.el.clientHeight; if («!scrolls && !e.target.closest('.wheel, .sheet-area')») e.preventDefault();",
+    "becomes": "false",
+    "reason": "overscroll-behavior in the CSS keeps the paper still in Chrome. This is for a browser in which that does not work for a panel with nothing to scroll."
+  },
+  {
+    "block": "sheet",
+    "code": "this.el.addEventListener('touchmove', (e) => { const scrolls = «this.el.scrollHeight > this.el.clientHeight»;",
+    "becomes": "true",
+    "reason": "overscroll-behavior in the CSS keeps the paper still in Chrome. This is for a browser in which that does not work for a panel with nothing to scroll."
+  },
+  {
+    "block": "sheet",
+    "code": "this.el.addEventListener('touchmove', (e) => { const scrolls = «this.el.scrollHeight > this.el.clientHeight»;",
+    "becomes": "this.el.scrollHeight >= this.el.clientHeight",
+    "reason": "overscroll-behavior in the CSS keeps the paper still in Chrome. This is for a browser in which that does not work for a panel with nothing to scroll."
+  },
+  {
+    "block": "sheet",
+    "code": "// A sheet taller than the room above the keyboard scrolls, so then it may move. this.el.addEventListener('touchmove', (e) => «{ const scrolls = this.el.scrollHeight > this.el.clientHeight; if (!scrolls && !e.target.closest('.wheel, .sheet-area')) e.preventDefault(); }», { passive: false });",
+    "becomes": "{}",
+    "reason": "overscroll-behavior in the CSS keeps the paper still in Chrome. This is for a browser in which that does not work for a panel with nothing to scroll."
+  },
+  {
+    "block": "sheet",
+    "code": "// A sheet taller than the room above the keyboard scrolls, so then it may move. this.el.addEventListener(«'touchmove'», (e) => {",
+    "becomes": "\"\"",
+    "reason": "overscroll-behavior in the CSS keeps the paper still in Chrome. This is for a browser in which that does not work for a panel with nothing to scroll."
+  },
+  {
+    "block": "sheet",
+    "code": "}, { passive: false }); this.backdrop.addEventListener(«'touchmove'», (e) => e.preventDefault(), { passive: false });",
+    "becomes": "\"\"",
+    "reason": "touch-action: none in the CSS does the same. This is for a browser that does not know it."
+  },
+  {
+    "block": "sheet",
+    "code": "}, { passive: false }); this.backdrop.addEventListener('touchmove', «(e) => e.preventDefault()», { passive: false });",
+    "becomes": "() => undefined",
+    "reason": "touch-action: none in the CSS does the same. This is for a browser that does not know it."
+  },
+  {
+    "block": "sheet",
+    "code": "field.addEventListener('input', () => { «this.updateTyping();»",
+    "becomes": ";",
+    "reason": "The field has the focus while you type, so the wheels are folded away already; when it loses the focus the app looks again."
+  },
+  {
+    "block": "swipeRows",
+    "code": "this.openRow = null; this.swallowClick = «false»;",
+    "becomes": "true",
+    "reason": "Every press sets it before its click comes."
+  },
+  {
+    "block": "swipeRows",
+    "code": "button.style.width = `${Math.max(0, -x - RULE_INSET_PX)}px`; if («!x») row.classList.remove('is-armed');",
+    "becomes": "false",
+    "reason": "Delete is out of sight then, and the next swipe sets its colour again."
+  },
+  {
+    "block": "swipeRows",
+    "code": "this.gesture = null; this.swallowClick = «true»;",
+    "becomes": "false",
+    "reason": "The list is drawn again when the line is put down, so the click that follows is on no line."
+  },
+  {
+    "block": "swipeRows",
+    "code": "removeRow(row) { if («row.classList.contains('is-removing')») return;",
+    "becomes": "false",
+    "reason": "The second time there is nothing left to remove."
+  },
+  {
+    "block": "swipeRows",
+    "code": "removeRow(row) { if (row.classList.contains(«'is-removing'»)) return;",
+    "becomes": "\"\"",
+    "reason": "The second time there is nothing left to remove."
+  },
+  {
+    "block": "swipeRows",
+    "code": "row.classList.add('is-removing'); if («row === this.openRow») this.openRow = null;",
+    "becomes": "true",
+    "reason": "After a removal the list is drawn again: every line is closed then."
+  },
+  {
+    "block": "swipeRows",
+    "code": "if (this.swallowClick) { this.swallowClick = «false»;",
+    "becomes": "true",
+    "reason": "Every press sets it before its click comes."
+  },
+  {
+    "block": "holdSort",
+    "code": "container.addEventListener('keydown', (e) => this.moveWithKey(e)); container.addEventListener('touchmove', (e) => { if (this.drag) e.preventDefault(); }, «{ passive: false }»);",
+    "becomes": "{}",
+    "reason": "Only a listener on the whole page is passive by itself, so this one is not either way."
+  },
+  {
+    "block": "holdSort",
+    "code": "document.body.classList.remove('is-dragging'); if (e.type === 'pointerup' && «d.to !== d.from») this.onMove(d.row.dataset.key, d.to);",
+    "becomes": "true",
+    "reason": "Put back in its own place is no move."
+  },
+  {
+    "block": "holdSort",
+    "code": "if (!rows) return; «e.preventDefault();»",
+    "becomes": ";",
+    "reason": "Chrome does nothing by itself with Alt and an arrow up or down."
+  },
+  {
+    "block": "holdSort",
+    "code": "const row = this.container.querySelector(`.row[data-key=\"${CSS.escape(key)}\"]`); if («row») row.focus();",
+    "becomes": "true",
+    "reason": "The line that was moved is on the page."
+  },
+  {
+    "block": "timerButton",
+    "code": "putAway() { if («this.endsAt !== null») {",
+    "becomes": "true",
+    "reason": "There is nothing saved to forget."
+  },
+  {
+    "block": "lineEditor",
+    "code": "this.editingMachine = null; this.logging = «false»;",
+    "becomes": "true",
+    "reason": "Set again each time the panel opens, before anything looks at it."
+  },
+  {
+    "block": "lineEditor",
+    "code": "this.logging = false; this.fixing = «false»;",
+    "becomes": "true",
+    "reason": "Set again each time the panel opens, before anything looks at it."
+  },
+  {
+    "block": "lineEditor",
+    "code": "this.writers = { none: «() => null»,",
+    "becomes": "() => undefined",
+    "reason": "Nothing was written either way."
+  },
+  {
+    "block": "lineEditor",
+    "code": "columns: 'minmax(0, 1fr) 64px 48px', labels: «[]»,",
+    "becomes": "[\"Stryker was here\"]",
+    "reason": "showUnits() writes the right ones right after; without wheels that part is folded away."
+  },
+  {
+    "block": "lineEditor",
+    "code": "wheels: hasWheels ? this.wheelSpecs(machineIndex, start) : [], actionLabel: this.fixing ? «'Save'» : 'Log',",
+    "becomes": "\"\"",
+    "reason": "preview() writes the right word right after."
+  },
+  {
+    "block": "lineEditor",
+    "code": "wheels: hasWheels ? this.wheelSpecs(machineIndex, start) : [], actionLabel: this.fixing ? 'Save' : «'Log'»,",
+    "becomes": "\"\"",
+    "reason": "preview() writes the right word right after."
+  },
+  {
+    "block": "lineEditor",
+    "code": "onChange: () => this.preview(), onSettle: (i) => { if («i === 0») this.followMachine(); },",
+    "becomes": "true",
+    "reason": "While the machine stays the same there is nothing to follow."
+  },
+  {
+    "block": "lineEditor",
+    "code": "this.preview(); this.page.makeRoom(editing, this.logging ? 'log' : «'line'»);",
+    "becomes": "\"\"",
+    "reason": "Only 'date' and 'log' mean something there."
+  },
+  {
+    "block": "lineEditor",
+    "code": "{ label: 'Machine', align: 'left', items: this.machines.map((m) => m.name), index: machineIndex }, { label: «'Weight in kg'», items: this.amounts.map(formatKg), index: indexOr(this.amounts, round2(start.weight)) },",
+    "becomes": "\"\"",
+    "reason": "showUnits() names it right after."
+  },
+  {
+    "block": "lineEditor",
+    "code": "preview() { if («!this.wheels») return;",
+    "becomes": "false",
+    "reason": "Nothing asks for the pencil line before the wheels are there."
+  },
+  {
+    "block": "lineEditor",
+    "code": "if (!next) { this.page.preview(this.editing, «'text'», '');",
+    "becomes": "\"\"",
+    "reason": "An empty line looks the same, whatever kind it is."
+  },
+  {
+    "block": "lineEditor",
+    "code": "this.showUnits(); reps.setIndex(indexOr(REPS, values.reps, REPS_FALLBACK), «false»);",
+    "becomes": "true",
+    "reason": "The wheel glides to its number instead of jumping."
+  },
+  {
+    "block": "lineEditor",
+    "code": "reps.setIndex(indexOr(REPS, values.reps, REPS_FALLBACK), false); «this.preview();»",
+    "becomes": ";",
+    "reason": "The line in pencil had these numbers already, while the wheel was turning."
+  },
+  {
+    "block": "dateEditor",
+    "code": "return withPlans ? { columns: '52px 56px 72px minmax(0, 1fr)', center: «false», labels: DATE_LABELS.concat({ text: 'plan', left: true }) }",
+    "becomes": "true",
+    "reason": "The columns fill the panel, so there is nothing to centre."
+  },
+  {
+    "block": "dateEditor",
+    "code": "{ label: 'Month', items: MONTHS.map(String), index: start.m - 1 }, { label: 'Year', items: this.years.map(String), index: indexOr(this.years, start.y, «this.years.length - 1») },",
+    "becomes": "this.years.length + 1",
+    "reason": "The year is always on the wheel."
+  },
+  {
+    "block": "dateEditor",
+    "code": "const { y, m, d } = Calendar.parts(this.picked()); if (day.index !== d - 1) day.setIndex(d - 1, «true»);",
+    "becomes": "false",
+    "reason": "The wheel jumps to the valid date instead of turning to it. The date in pencil was right already."
+  },
+  {
+    "block": "dateEditor",
+    "code": "if (day.index !== d - 1) day.setIndex(d - 1, true); if (month.index !== m - 1) month.setIndex(m - 1, «true»);",
+    "becomes": "false",
+    "reason": "The wheel jumps to the valid date instead of turning to it. The date in pencil was right already."
+  },
+  {
+    "block": "dateEditor",
+    "code": "const yearIndex = this.years.indexOf(y); if (year.index !== yearIndex) year.setIndex(yearIndex, «true»);",
+    "becomes": "false",
+    "reason": "The wheel jumps to the valid date instead of turning to it. The date in pencil was right already."
+  },
+  {
+    "block": "dateEditor",
+    "code": "const yearIndex = this.years.indexOf(y); if («year.index !== yearIndex») year.setIndex(yearIndex, true);",
+    "becomes": "true",
+    "reason": "It turns to where it is: nothing moves."
+  },
+  {
+    "block": "dateEditor",
+    "code": "preview() { if («!this.wheels») return;",
+    "becomes": "false",
+    "reason": "Nothing asks for the pencil line before the wheels are there."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "setButton(this.rowNext, 'line', 'tap to add a line'); setButton(this.rowDate, «'date'», empty ? 'tap to start with a date' : '', 'Start a new date');",
+    "becomes": "\"\"",
+    "reason": "Anything but 'line' starts a date."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "this.render({ keepRoom }); if (scroll) scrollToBottom(«true»);",
+    "becomes": "false",
+    "reason": "It jumps to the bottom instead of gliding there."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "setRowContent(this.rowNext, html, type === 'text' ? 'is-pencil is-text' : 'is-pencil'); «clearRow(this.rowDate);»",
+    "becomes": ";",
+    "reason": "What stands there is a button without words, under the panel."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "clearRow(this.rowNext); «clearRow(this.rowDate);»",
+    "becomes": ";",
+    "reason": "What stands there is a button without words, under the panel."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "const row = this.rowFor(line); if («!row») return;",
+    "becomes": "false",
+    "reason": "The line that is changed is always on the page."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "this.filler.style.height = `calc(var(--line) * 4 + ${sheetHeight}px)`; if («!target») return;",
+    "becomes": "false",
+    "reason": "The line that is changed is always on the page."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "const bottom = target.getBoundingClientRect().bottom; if («bottom > limit») window.scrollBy({ top: bottom - limit, behavior: 'smooth' });",
+    "becomes": "bottom >= limit",
+    "reason": "When they are equal there is nothing to scroll."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "const current = this.notebook.line(line.id); if («!row || !current») return;",
+    "becomes": "!row && !current",
+    "reason": "A line that is put back is always there, on the page and in the notebook."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "previewAfter(line, type, html) { «this.clearAfter();»",
+    "becomes": ";",
+    "reason": "preview() has taken the one before away already."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "updateTodayButton() { const away = !this.root.hidden && !this.sheet.isOpen() && «this.addArea.getBoundingClientRect().top > window.innerHeight»;",
+    "becomes": "this.addArea.getBoundingClientRect().top >= window.innerHeight",
+    "reason": "One pixel: the empty line just touches the edge of the screen."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "`<button class=\"add-btn is-pencil\" type=\"button\" data-action=\"${action}\"` + `${label ? ` aria-label=\"${label}\"` : «''»}>${text}</button>`;",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "A word in the tag that means nothing to a browser."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "const current = this.notebook.line(line.id); if («!row || !current») return;",
+    "becomes": "false",
+    "reason": "A line that is put back is always there, on the page and in the notebook."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "function setButton(row, action, text, label) { row.className = «'add-row'»;",
+    "becomes": "\"\"",
+    "reason": "The writing in it is as high as a line by itself."
+  },
+  {
+    "block": "notebookScreen",
+    "code": "function setRowContent(row, html, className) { row.className = «'add-row'»;",
+    "becomes": "\"\"",
+    "reason": "The writing in it is as high as a line by itself."
+  },
+  {
+    "block": "settingsScreen",
+    "code": "}, columns: «'none'»,",
+    "becomes": "\"\"",
+    "reason": "There are no wheels to put in columns."
+  },
+  {
+    "block": "settingsScreen",
+    "code": "area: { placeholder: 'paste the text of a backup here', label: 'Text of a backup' }, columns: «'none'»,",
+    "becomes": "\"\"",
+    "reason": "There are no wheels to put in columns."
+  },
+  {
+    "block": "settingsScreen",
+    "code": "columns: 'none', labels: «[]»,",
+    "becomes": "[\"Stryker was here\"]",
+    "reason": "A panel without wheels folds that part away."
+  },
+  {
+    "block": "planScreen",
+    "code": "title: `Add a machine to ${plan.name}`, columns: «'minmax(0, 1fr)'»,",
+    "becomes": "\"\"",
+    "reason": "One column is as wide as the panel either way."
+  },
+  {
+    "block": "planScreen",
+    "code": "labels: [{ text: 'Machine', left: true }], wheels: [{ label: 'Machine', align: 'left', items: options.map((m) => m.name), index: clamp(startIndex, 0, «options.length - 1») }],",
+    "becomes": "options.length + 1",
+    "reason": "The wheel itself goes no further than its last item."
+  },
+  {
+    "block": "planScreen",
+    "code": "shake(el); return «'keep'»;",
+    "becomes": "\"\"",
+    "reason": "Anything but 'close' keeps the field."
+  },
+  {
+    "block": "planScreen",
+    "code": "renderAddRow() { this.addRow.className = «'bleed add-row add-row--pencil'»;",
+    "becomes": "\"\"",
+    "reason": "The words stand in the same place: what the one class moves to the left the other puts back."
+  },
+  {
+    "block": "monthScreen",
+    "code": "`<span class=\"month-name\" aria-live=\"polite\">${name}</span>` + monthArrowHtml(«'next'», month < range.last) +",
+    "becomes": "\"\"",
+    "reason": "Anything but 'prev' goes to the month after."
+  },
+  {
+    "block": "machinesScreen",
+    "code": "text: { value: '', placeholder, label }, columns: «'none'»,",
+    "becomes": "\"\"",
+    "reason": "There are no wheels to put in columns."
+  },
+  {
+    "block": "machinesScreen",
+    "code": "columns: 'none', labels: «[]»,",
+    "becomes": "[\"Stryker was here\"]",
+    "reason": "A panel without wheels folds that part away."
+  },
+  {
+    "block": "machineScreen",
+    "code": "`<path d=\"M${xy.map((p) => `${p.x} ${p.y}`).join('L')}\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>` + `<g fill=\"currentColor\">${dots.map((p) => `<circle cx=\"${p.x}\" cy=\"${p.y}\" r=\"4\"/>`).join(«''»)}</g>` +",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "Words between the dots of a drawing are not shown."
+  },
+  {
+    "block": "machineScreen",
+    "code": "x: label.x, text: MONTH_SHORT[label.month - 1] + (i === 0 && label.year !== thisYear ? ` '${String(label.year).slice(«-2»)}` : ''),",
+    "becomes": "+2",
+    "reason": "The same two digits for every year of four digits."
+  },
+  {
+    "block": "app",
+    "code": "document.fonts.ready.then(() => { if (this.current.view === 'notebook' && window.scrollY === y) scrollToBottom(«false»);",
+    "becomes": "true",
+    "reason": "It glides to the bottom instead of jumping, once, when the handwriting comes in."
+  },
+  {
+    "block": "app",
+    "code": "try { history.pushState(next, «''»);",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "No browser does anything with that title."
+  },
+  {
+    "block": "app",
+    "code": "history.scrollRestoration = 'manual'; history.replaceState({ view: 'notebook' }, «''»);",
+    "becomes": "\"Stryker was here!\"",
+    "reason": "No browser does anything with that title."
+  },
+  {
+    "block": "app",
+    "code": "history.scrollRestoration = 'manual'; history.replaceState(«{ view: 'notebook' }», '');",
+    "becomes": "{}",
+    "reason": "A screen that does not exist is the notebook."
+  },
+  {
+    "block": "app",
+    "code": "history.scrollRestoration = 'manual'; history.replaceState({ view: «'notebook'» }, '');",
+    "becomes": "\"\"",
+    "reason": "A screen that does not exist is the notebook."
+  },
+  {
+    "block": "app",
+    "code": "const refreshTodayButton = onNextFrame(() => this.screens.notebook.updateTodayButton()); window.addEventListener('scroll', refreshTodayButton, «{ passive: true }»);",
+    "becomes": "{}",
+    "reason": "Only a hint for the browser: this listener never stops the scroll."
+  },
+  {
+    "block": "app",
+    "code": "const refreshTodayButton = onNextFrame(() => this.screens.notebook.updateTodayButton()); window.addEventListener('scroll', refreshTodayButton, { passive: «true» });",
+    "becomes": "false",
+    "reason": "Only a hint for the browser: this listener never stops the scroll."
+  },
+  {
+    "block": "app",
+    "code": "else if (e.key === PREFS_KEY) this.reloadPrefs(); else if («e.key === STORAGE_KEY») this.reloadNotebook();",
+    "becomes": "true",
+    "reason": "The notebook is read again: the same."
+  }
+]

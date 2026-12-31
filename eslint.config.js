@@ -19,7 +19,7 @@ const rules = {
 };
 
 export default [
-  { ignores: ['node_modules/', 'reports/', 'test-results/', '.stryker-tmp/', 'playwright-report/'] },
+  { ignores: ['node_modules/', 'reports/', 'test-results/', '.stryker-tmp/', 'playwright-report/', '_site/'] },
   {
     files: ['index.html'],
     plugins: { html },
@@ -34,7 +34,7 @@ export default [
   },
   {
     // Code inside page.evaluate() and addInitScript() runs in the browser.
-    files: ['tests/e2e/**/*.js', 'tests/screens/**/*.js'],
+    files: ['tests/e2e/**/*.js', 'tests/screens/**/*.js', 'tests/mutation/pages/*.js', 'tests/like-main/*.js', 'tests/site/*.js'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 ];

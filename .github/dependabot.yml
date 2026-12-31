@@ -37,7 +37,9 @@ updates:
           - "@playwright/test"
 
   - package-ecosystem: github-actions
-    directory: /
+    directories: # the workflows, and our own actions, which use other ones too
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
       day: monday

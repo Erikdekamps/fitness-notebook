@@ -1,0 +1,49 @@
+# When a label says that a difference is on purpose (or is taken off again), the check that reads it runs once more,
+# and with it the job "checks" (test.yml). Everything else keeps the result it had.
+#
+# This is a workflow of its own, because Test must not start on a label: every label Dependabot puts on its pull
+# requests would then stop the tests that are running, and a run in which every job is skipped counts as green.
+name: On purpose
+
+on:
+  pull_request:
+    types: [labeled, unlabeled]
+
+permissions:
+  actions: write       # run a job again
+  pull-requests: read
+
+# For each label by itself: GitHub lets only one run wait in a group, and drops the others.
+concurrency:
+  group: on-purpose-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+
+jobs:
+  again:
+    name: look again
+    if: ${{ contains(fromJSON('["looks changed on purpose", "works differently on purpose", "checks changed on purpose"]'), github.event.label.name) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90 # it may have to wait for all the tests
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      JOB: ${{ fromJSON('{"looks changed on purpose":"screens", "works differently on purpose":"like main", "checks changed on purpose":"checks"}')[github.event.label.name] }}
+    steps:
+      - name: Run the check again
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          run=$(gh api "$api/workflows/test.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=1" --jq '.workflow_runs[0].id // empty')
+          if [ -z "$run" ]; then
+            echo "No tests ran for this commit yet: they will read the label themselves."
+            exit 0
+          fi
+          # GitHub only runs a job again when the whole run is done. Two labels at once take turns.
+          while sleep 10; do
+            [ "$(gh api "$api/runs/$run" --jq .status)" = completed ] || continue
+            # A newer push has a run of its own, and this one would stop it.
+            head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha) || continue
+            [ "$head" = "$HEAD_SHA" ] || { echo "There is a newer push: that one decides."; exit 0; }
+            job=$(gh api "$api/runs/$run/jobs?per_page=100" --jq ".jobs[] | select(.name == \"$JOB\") | .id") || continue
+            gh api -X POST "$api/jobs/$job/rerun" --silent && break
+          done
+          echo "Running \"$JOB\" again, in run $run."

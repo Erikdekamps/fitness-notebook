@@ -9,17 +9,29 @@ Open `index.html` in a browser, or the GitHub Pages site.
 ## Test it
 
 ```sh
-npm test                # unit tests (Node 22, nothing to install)
-npm ci                  # once, for the checks below
-npm run lint            # ESLint: index.html and the tests
-npm run types           # type check: the app in index.html, the tests and the tools
-npm run test:e2e        # browser tests: Chrome and Safari, desktop and phone, WCAG 2.2 AA
-npm run test:crap       # CRAP score, 5 at most per function
-npm run test:mutation   # mutation testing, min 95%
-npm run test:all        # all of the above
+npm test                     # unit tests (Node 22, nothing to install)
+npm ci                       # once, for the checks below
+npm run lint                 # ESLint: index.html and the tests
+npm run types                # type check: the app in index.html, the tests and the tools
+npm run test:clocks          # the unit tests on other days and in other time zones
+npm run test:e2e             # browser tests: Chrome and Safari, desktop and phone, WCAG 2.2 AA
+npm run test:crap            # CRAP score, 5 at most per function
+npm run test:mutation        # plants bugs in the logic: do the unit tests notice? min 95%
+npm run test:screens         # every screen next to the same one on main
+npm run test:like-main       # the tests of main on this version, and saved notebooks from one to the other
+npm run test:all             # all of the above
+npm run test:mutation:pages  # plants bugs in the code that draws the page: do the browser tests notice? takes an hour or more
 ```
 
-Logic lives in `<script data-testable>` blocks of `index.html`; only those are unit and mutation tested. What a screen decides (which key does what, what a button says) is in the `decide` block, so it is tested there too; the page blocks only draw. Known harmless mutants are listed in `tests/mutation/known-survivors.json`.
+GitHub runs all of it on every pull request. **Green is safe to merge without looking:**
+
+- Every planted bug has to be noticed by a test, so the tests themselves are tested too. The few that nobody could ever see are listed with the reason, in `tests/mutation/known-survivors.json` and `tests/mutation/pages/known-survivors.json`.
+- What looks or works differently from `main` makes the pull request red, also when it is meant. A comment on the pull request shows what it is. All of it on purpose? Put the label on it that the comment names, and the check runs again.
+- After a merge everything is tested once more, and only then does it go live. Then the live site itself is opened and tried.
+
+Logic lives in `<script data-testable>` blocks of `index.html`; those have the unit tests. What a screen decides (which key does what, what a button says) is in the `decide` block, so it is tested there too; the page blocks only draw, and the browser tests check those.
+
+How to work on this repo, for an AI or a person, is in [AGENTS.md](AGENTS.md).
 
 ## Cardio
 

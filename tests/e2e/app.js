@@ -26,6 +26,9 @@ export const rows = (page) => page.locator('#lines .row');
 export const machineRow = (page, name) =>
   page.locator('#groupBody [data-machine]').filter({ has: page.locator('.machine-name').getByText(name, { exact: true }) });
 
+/** The notebook as it is saved in the browser. */
+export const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('fitness-notebook.v1')));
+
 /** The names of every machine the notebook has. */
 export const machineNames = (page) => page.evaluate(() => /** @type {any} */ (window).FN.app.app.notebook.machines.map((m) => m.name));
 
@@ -200,11 +203,15 @@ export const openSettings = (page) => openTab(page, 'settings');
 /** The tab with the plans and the list of machines. */
 export const openMachines = (page) => openTab(page, 'machines');
 
-/** Back to a screen: with the back arrow of a page below a tab, else with the tab itself. */
+/**
+ * Back to a screen: with the back arrow of a page below a tab, else with the tab itself. Waits until it is there: the
+ * browser takes a moment to go back, and buttons with the same name are on both screens.
+ */
 export async function backTo(page, screen) {
   const back = page.locator(`section:not([hidden]) .back-btn[data-back="${screen}"]`);
   if (await back.count()) await back.click();
   else await openTab(page, screen);
+  await expect(page.locator(`#${screen}`)).toBeVisible();
 }
 
 /** Settings, "bring a copy back", then the way: 'file' (returns the file picker) or 'text' (the panel to paste in). */
@@ -219,6 +226,19 @@ export async function bringBack(page, way) {
   }
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), actionButton(page).click()]);
   return chooser;
+}
+
+/**
+ * Acts as if an on-screen keyboard leaves only `height` px of the screen. `offsetTop`: how far the browser pushed the page up
+ * to show the field, as Safari does. `event`: what the browser says has changed.
+ */
+export async function showKeyboard(page, height, { offsetTop = 0, event = 'resize' } = {}) {
+  await page.evaluate(([h, top, type]) => {
+    const viewport = /** @type {VisualViewport} */ (window.visualViewport);
+    Object.defineProperty(viewport, 'height', { configurable: true, get: () => h });
+    Object.defineProperty(viewport, 'offsetTop', { configurable: true, get: () => top });
+    viewport.dispatchEvent(new Event(type));
+  }, /** @type {[number, number, string]} */ ([height, offsetTop, event]));
 }
 
 /** Starts a new date (today), optionally from a plan. */

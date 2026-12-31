@@ -1,0 +1,47 @@
+{
+  "savedBy": "the app of 2026-11-19 (commit 33a9ace): the first version with a backup: no plans, no settings",
+  "storage": {
+    "fitness-notebook.v1": {
+      "version": 1,
+      "machines": [
+        {"id":"m-leg-press","name":"Leg press"},
+        {"id":"m-chest-press","name":"Chest press"},
+        {"id":"m-lat-pulldown","name":"Lat pulldown"},
+        {"id":"m-shoulder-press","name":"Shoulder press"},
+        {"id":"m-seated-row","name":"Seated row"},
+        {"id":"m-leg-curl","name":"Leg curl"}
+      ],
+      "lines": [
+        {"id":"lmwnvxjli38msr","type":"date","date":"2026-11-07","example":true},
+        {"id":"lmwnvxjlijjfjh","type":"text","text":"Biking Basics New Zealand #11","example":true},
+        {"id":"lmwnvxjli5ibvr","type":"machine","machineId":"m-leg-press","name":"Leg press","weight":75,"sets":3,"reps":12,"example":true},
+        {"id":"lmwnvxjlie90mf","type":"machine","machineId":"m-chest-press","name":"Chest press","weight":32.5,"sets":3,"reps":10,"example":true},
+        {"id":"lmwnvxjlii36mo","type":"machine","machineId":"m-seated-row","name":"Seated row","weight":37.5,"sets":3,"reps":12,"example":true},
+        {"id":"lmwnvxjlie4dvf","type":"date","date":"2026-11-09","example":true},
+        {"id":"lmwnvxjlitwc00","type":"text","text":"Biking Basics New Zealand #12","example":true},
+        {"id":"lmwnvxjlivnqt1","type":"machine","machineId":"m-leg-press","name":"Leg press","weight":75,"sets":3,"reps":12,"example":true},
+        {"id":"lmwnvxjliilsdx","type":"machine","machineId":"m-shoulder-press","name":"Shoulder press","weight":20,"sets":3,"reps":10,"example":true},
+        {"id":"lmwnvxjlig3e6r","type":"machine","machineId":"m-lat-pulldown","name":"Lat pulldown","weight":45,"sets":3,"reps":12,"example":true},
+        {"id":"lmwnvxjlitlxc6","type":"date","date":"2026-11-11","example":true},
+        {"id":"lmwnvxjlilofnc","type":"text","text":"Biking Basics New Zealand #13","example":true},
+        {"id":"lmwnvxjlidc8ci","type":"machine","machineId":"m-chest-press","name":"Chest press","weight":32.5,"sets":3,"reps":10,"example":true},
+        {"id":"lmwnvxjlii38df","type":"machine","machineId":"m-shoulder-press","name":"Shoulder press","weight":20,"sets":3,"reps":10,"example":true},
+        {"id":"lmwnvxjliebtaq","type":"machine","machineId":"m-seated-row","name":"Seated row","weight":40,"sets":3,"reps":12,"example":true},
+        {"id":"lmwnvxjlie4e32","type":"date","date":"2026-11-14","example":true},
+        {"id":"lmwnvxjli7dtkh","type":"text","text":"Biking Basics New Zealand #14","example":true},
+        {"id":"lmwnvxjlimi2l7","type":"machine","machineId":"m-leg-press","name":"Leg press","weight":75,"sets":3,"reps":12,"example":true},
+        {"id":"lmwnvxjlii1b4n","type":"machine","machineId":"m-chest-press","name":"Chest press","weight":35,"sets":3,"reps":10,"example":true},
+        {"id":"lmwnvxjliag114","type":"machine","machineId":"m-lat-pulldown","name":"Lat pulldown","weight":45,"sets":3,"reps":12,"example":true},
+        {"id":"lmwnvxjlil6yrr","type":"date","date":"2026-11-16","example":true},
+        {"id":"lmwnvxjliw6ce9","type":"text","text":"Biking Basics New Zealand #15","example":true},
+        {"id":"lmwnvxjliymkgd","type":"machine","machineId":"m-leg-press","name":"Leg press","weight":80,"sets":3,"reps":12,"example":true},
+        {"id":"lmwnvxjliqk5oe","type":"machine","machineId":"m-shoulder-press","name":"Shoulder press","weight":20,"sets":3,"reps":10,"example":true},
+        {"id":"lmwnvxjlixwx20","type":"machine","machineId":"m-seated-row","name":"Seated row","weight":40,"sets":3,"reps":12,"example":true},
+        {"id":"lmwnvxkcmgm5r2","type":"date","date":"2026-11-19"},
+        {"id":"lmwnvxl4tqcx74","type":"text","text":"Fietsen 20 min, \"rustig\" & <lekker>"},
+        {"id":"lmwnvxo9b48nl1","type":"machine","machineId":"m-leg-press","name":"Leg press","weight":82.5,"sets":3,"reps":10},
+        {"id":"lmwnvxr96ryyk5","type":"machine","machineId":"m-leg-curl","name":"Leg curl","weight":27.5,"sets":2,"reps":15}
+      ]
+    }
+  }
+}

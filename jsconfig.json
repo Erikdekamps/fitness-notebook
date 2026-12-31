@@ -14,5 +14,5 @@
     "skipLibCheck": true
   },
   "include": ["tests/**/*.js", "*.js", "*.mjs"],
-  "exclude": ["node_modules", "reports", ".stryker-tmp", "test-results"]
+  "exclude": ["node_modules", "reports", ".stryker-tmp", "test-results", "_site"]
 }

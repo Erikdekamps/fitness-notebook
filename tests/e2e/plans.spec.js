@@ -1,6 +1,6 @@
 /** Making a plan in settings, then a day from it: the machines in pencil, logged one after the other. */
-import { test, expect } from './fixtures.js';
-import { actionButton, addLine, backTo, holdAndDrag, lastDay, numbers, openApp, openMachines, otherButton, pick, row, sheet, startDate } from './app.js';
+import { test, expect, RULES } from './fixtures.js';
+import { actionButton, addLine, backTo, expectWheel, holdAndDrag, lastDay, numbers, openApp, openMachines, otherButton, pick, row, saved, sheet, startDate } from './app.js';
 
 /** Makes "Leg day" with Leg press and Leg curl, and goes back to the notebook. */
 async function makeLegDay(page) {
@@ -188,4 +188,113 @@ test('a changed date keeps the plan it was started from', async ({ page }) => {
   await pick(page, 'Day', '22');
   await actionButton(page).click();
   await expect(page.locator('#lines .row--date').last()).toHaveText(/22\/11.*Leg day/);
+});
+
+test('adding machines: the wheel stays where you were, so the next one down is one tap', async ({ page }) => {
+  await openMachines(page);
+  await page.locator('#planList .row').filter({ hasText: 'Leg day' }).click();
+  await page.getByRole('button', { name: 'tap here to add a machine' }).click();
+  const wheel = page.getByRole('spinbutton', { name: 'Machine', exact: true });
+  expect(await wheel.locator('.wheel-item').allTextContents()).not.toContain('Leg press'); // in the plan already
+  await pick(page, 'Machine', 'Goblet squat');
+  await expect(page.locator('#planAddRow')).toHaveText('Goblet squat'); // in pencil on the paper
+  await expect(page.locator('#planAddRow .row-content')).toHaveClass(/is-pencil/);
+  await actionButton(page).click();
+  await expectWheel(page, 'Machine', 'Good morning'); // the next one, A to Z
+  await expect(page.locator('#planAddRow')).toHaveText('Good morning');
+  await actionButton(page).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#planAddRow')).toHaveText('tap here to add a machine');
+  await expect(page.locator('#planMachines .name')).toHaveText(['Leg press', 'Leg curl', 'Goblet squat', 'Good morning']);
+});
+
+test('a plan with every machine: there is nothing left to add, and it says so', RULES, async ({ page }) => {
+  await page.evaluate(() => {
+    const { FN } = /** @type {any} */ (window);
+    const { notebook } = FN.app.app;
+    const last = notebook.machinesAZ().at(-1).id;
+    for (const { id } of notebook.machines) if (id !== last) notebook.addPlanMachine(notebook.plans[0].id, id);
+  });
+  await openMachines(page);
+  await expect(page.locator('#planList .row')).toContainText('148 machines');
+  await page.locator('#planList .row').click();
+  await page.getByRole('button', { name: 'tap here to add a machine' }).click();
+  await actionButton(page).click(); // the last one
+  await expect(sheet(page)).not.toHaveClass(/is-open/); // no panel for the next: there is none
+  await expect(page.locator('#toast')).toBeHidden(); // and no message: you did not ask for more
+  await page.getByRole('button', { name: 'tap here to add a machine' }).click();
+  await expect(page.getByText('Every machine is in this plan')).toBeVisible();
+  await expect(sheet(page)).not.toHaveClass(/is-open/);
+});
+
+test('a day from a plan: skip a machine with Next, and do it later from its pencil line', async ({ page }) => {
+  await startDate(page, 'Leg day');
+  await actionButton(page).click();
+  await otherButton(page).click(); // Next: Leg curl
+  await expect(page.getByRole('dialog', { name: 'Log a set' })).toBeVisible();
+  await expectWheel(page, 'Machine', 'Leg curl');
+  await page.keyboard.press('Escape'); // the bench is taken
+  await expect(row(page, 'Leg curl').locator('.row-content')).toHaveClass(/is-pencil/); // still to do
+  await expect(row(page, 'Leg curl').locator('.nums')).toHaveCount(0);
+
+  await row(page, 'Leg curl').click();
+  await pick(page, 'Weight in kg', '30');
+  await expect(row(page, 'Leg curl').locator('.nums')).toHaveText('30 × 12 × 1');
+  await actionButton(page).click();
+  await expect(otherButton(page)).toHaveText('Done'); // the last one of the plan
+  await otherButton(page).click();
+  await expect(sheet(page)).not.toHaveClass(/is-open/);
+  expect((await saved(page)).lines.filter((line) => line.type === 'plan')).toEqual([]);
+});
+
+test('a day from a plan: another machine instead of the one that is planned', RULES, async ({ page }) => {
+  await startDate(page, 'Leg day');
+  await expect(page.locator('#timerBtn')).toBeHidden(); // nothing done yet: no rest
+  await pick(page, 'Machine', 'Hack squat');
+  await expect(actionButton(page)).toHaveText('Log set 1');
+  await actionButton(page).click();
+  await expect(page.locator('#timerBtn')).toBeVisible();
+  expect(await lastDay(page)).toEqual(['Hack squat', 'Leg curl']);
+  await expect(numbers(row(page, 'Hack squat'))).toHaveText('20 × 12 × 1'); // never done before
+});
+
+test('the pencil lines that were never done go when the next day starts', RULES, async ({ page }) => {
+  await startDate(page, 'Leg day');
+  await actionButton(page).click(); // only Leg press
+  await page.keyboard.press('Escape');
+  await startDate(page);
+  await expect(page.locator('#lines .row--plan')).toHaveCount(0);
+  expect((await saved(page)).lines.filter((line) => line.type === 'plan')).toEqual([]);
+  await expect(page.locator('#lines .row--machine').last()).toContainText('Leg press');
+});
+
+test('another plan name on the wheel changes the pencil lines; No plan takes them away', async ({ page }) => {
+  await page.getByRole('button', { name: 'Start a new date' }).click();
+  await expect(actionButton(page)).toHaveText('Log');
+  await pick(page, 'Plan', 'Leg day');
+  await expect(actionButton(page)).toHaveText('Start Leg day');
+  await expect(page.locator('#rowDate')).toHaveText(/23\/11\s*ma\s*\(Leg day\)/);
+  await expect(page.locator('#rowPlan .row-content')).toHaveText(['Leg press', 'Leg curl']);
+  await pick(page, 'Plan', 'No plan');
+  await expect(page.locator('#rowPlan .row-content')).toHaveCount(0);
+  await expect(page.locator('#rowDate')).toHaveText(/23\/11\s*ma$/);
+  await actionButton(page).click();
+  await expect(page.locator('#rowPlan')).toBeEmpty();
+  expect(await lastDay(page)).toEqual([]);
+  await expect(sheet(page)).not.toHaveClass(/is-open/); // no plan, so no first machine to go on with
+});
+
+test('a day that has begun keeps the name of its plan, also when that plan is renamed or removed', RULES, async ({ page }) => {
+  await startDate(page, 'Leg day');
+  await page.keyboard.press('Escape');
+  await openMachines(page);
+  await page.locator('#planList .row').focus();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('#planList .row')).toHaveCount(0);
+  await backTo(page, 'notebook');
+  await expect(page.locator('#lines .row--date').last()).toContainText('(Leg day)');
+  expect(await lastDay(page)).toEqual(['Leg press', 'Leg curl']);
+  await row(page, 'Leg press').click(); // and can still be logged
+  await actionButton(page).click();
+  await expect(otherButton(page)).toHaveText('Next: Leg curl');
 });
