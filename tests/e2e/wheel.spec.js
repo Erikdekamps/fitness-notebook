@@ -1,5 +1,5 @@
 /** The picker wheels: besides the arrow keys, tap an item, or drag the wheel with the mouse or a finger. */
-import { test, expect } from './fixtures.js';
+import { test, expect, RULES } from './fixtures.js';
 import { finger, openApp, pick, sheet, stillness } from './app.js';
 
 const reps = (page) => page.getByRole('spinbutton', { name: 'Reps', exact: true });
@@ -42,6 +42,20 @@ test('a tap on the empty part of a wheel, before its first or after its last, do
     await page.waitForTimeout(300);
     await expect(reps(page)).toHaveAttribute('aria-valuetext', last);
   }
+});
+
+test('a phone that bounces at the ends of a wheel stays on the first or the last item', RULES, async ({ page }) => {
+  /** Says that the wheel stands past its end for a moment, as an iPhone does. */
+  const bounce = (top) => reps(page).evaluate((el, value) => {
+    Object.defineProperty(el, 'scrollTop', { configurable: true, get: () => value, set: () => {} });
+    el.dispatchEvent(new Event('scroll'));
+  }, top);
+  await bounce(49 * 36 + 60); // 50 reps, and almost two items on
+  await expect(reps(page)).toHaveAttribute('aria-valuetext', '50');
+  await expect(page.locator('#rowNext .nums')).toHaveText('20 × 50 × 1');
+  await bounce(-60);
+  await expect(reps(page)).toHaveAttribute('aria-valuetext', '1');
+  await expect(page.locator('#rowNext .nums')).toHaveText('20 × 1 × 1');
 });
 
 test('names stand on the left of their wheel, under each other; numbers in the middle', async ({ page }) => {
@@ -135,6 +149,7 @@ test.describe('with a finger', () => {
     const y = box.y + box.height / 2;
     const touch = await finger(page);
     await touch.down(x, y);
+    await expect(reps(page)).not.toHaveClass(/is-dragging/); // the phone turns the wheel, not the app
     for (let i = 1; i <= 12; i++) {
       await touch.move(x, y - i * 6); // 72 px: two items of 36 px
       await page.waitForTimeout(16);

@@ -289,3 +289,21 @@ test('the line of the chart goes through every dot, and the dates stand under it
   const [box, dates] = await Promise.all([chart.boundingBox(), page.locator('#machineStatsBody .x-labels').boundingBox()]);
   expect(Math.abs(dates.y - box.y - box.height)).toBeLessThanOrEqual(1);
 });
+
+test('once is one stroke', RULES, async ({ page }) => {
+  await startWith(page, withDays({ '2026-11-18': 80 }));
+  await openApp(page);
+  await openTab(page, 'stats');
+  await expect(stat(page, 'sessions')).toHaveText(/sessions\s*1$/);
+  expect(await strokes(stat(page, 'sessions'))).toBe(1);
+});
+
+for (const [times, dots, what] of /** @type {const} */ ([[24, 24, 'every time is a dot'], [25, 2, 'only the changes are']])) {
+  test(`the chart of ${times} times on a machine: ${what}`, RULES, async ({ page }) => {
+    const days = Array.from({ length: times }, (_, i) => new Date(Date.UTC(2026, 10, 18) - (times - 1 - i) * 3 * 864e5).toISOString().slice(0, 10));
+    await startWith(page, withDays(Object.fromEntries(days.map((day, i) => [day, i < 10 ? 80 : 82.5]))));
+    await openApp(page);
+    await openMachineById(page, LEG_PRESS.id);
+    await expect(page.locator('#machineStatsBody .chart circle')).toHaveCount(dots);
+  });
+}

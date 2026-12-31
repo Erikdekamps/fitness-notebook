@@ -3,13 +3,13 @@
  * The tests run in new browsers, so what is new is taken away before the page loads.
  */
 import { test, expect, RULES } from './fixtures.js';
-import { actionButton, addLine, expectWheel, lastDay, mouseHoldAndDrag, openApp, openMachines, row, sheet, startWith } from './app.js';
+import { actionButton, addLine, expectWheel, lastDay, mouseHoldAndDrag, openApp, openMachines, pick, row, sheet, startWith } from './app.js';
 
 const wheel = (page, name) => page.getByRole('spinbutton', { name, exact: true });
 
 const NOTEBOOK = {
   machines: [{ id: 'm-leg-press', name: 'Leg press' }, { id: 'm-leg-curl', name: 'Leg curl' }],
-  plans: [{ id: 'p', name: 'Push', machineIds: ['m-leg-press'] }, { id: 'q', name: 'Pull', machineIds: ['m-leg-curl'] }],
+  plans: [{ id: 'p', name: 'Push', machineIds: ['m-leg-press', 'm-leg-curl'] }, { id: 'q', name: 'Pull', machineIds: ['m-leg-curl'] }],
   lines: [
     { id: 'd', type: 'date', date: '2026-11-20' },
     { id: 'a', type: 'machine', machineId: 'm-leg-curl', name: 'Leg curl', weight: 35, sets: 3, reps: 9 },
@@ -59,6 +59,28 @@ test('a wheel that stops fills in the kg and reps of its machine, also when the 
   await expectWheel(page, 'Reps', '12');
 });
 
+for (const [how, says] of /** @type {const} */ ([['a finger', true], ['the keys, and the browser does not say that it scrolls', false]])) {
+  test(`a wheel turned by ${how}: the kg and reps come when it stops, not while it turns`, RULES, async ({ page }) => {
+    await page.getByRole('button', { name: 'tap to add a line' }).click();
+    await pick(page, 'Machine', 'Leg press');
+    await expectWheel(page, 'Weight in kg', '80');
+    if (!says) await page.evaluate(() => document.querySelector('#sheetWheels .wheel').addEventListener('scroll', (e) => e.stopImmediatePropagation(), true));
+    await page.clock.pauseAt(new Date('2026-11-23T10:05:00')); // from here on the time of the app goes on when we say so
+    for (let i = 0; i < 4; i++) {
+      await wheel(page, 'Machine').evaluate(async (el, scrolls) => {
+        const scrolled = new Promise((resolve) => { el.addEventListener('scroll', resolve, { once: true }); });
+        if (!scrolls) { el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })); return; }
+        el.scrollTop -= 36;
+        await scrolled;
+      }, says);
+      await page.clock.runFor(100); // the next item within 160 ms: it is still turning
+      await expectWheel(page, 'Weight in kg', '80');
+    }
+    await page.clock.runFor(200);
+    await expectWheel(page, 'Weight in kg', '20'); // a machine you never did
+  });
+}
+
 test('what is behind a panel does nothing, also when it gets the focus or a tap', RULES, async ({ page }) => {
   await page.getByRole('button', { name: 'tap to add a line' }).click();
   await expect(sheet(page)).toHaveClass(/is-open/);
@@ -93,4 +115,12 @@ test('what is behind a panel does nothing, also when it gets the focus or a tap'
   await page.keyboard.press('Alt+ArrowDown');
   await expect(page.locator('#planList .name')).toHaveText(['Push', 'Pull']);
   await expect(actionButton(page)).toHaveText('Add plan');
+  await page.keyboard.press('Escape');
+
+  await page.locator('#planList .row').first().click();
+  await page.getByRole('button', { name: 'tap here to add a machine' }).click();
+  await page.locator('#planMachines .row').first().focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(page.locator('#planMachines .name')).toHaveText(['Leg press', 'Leg curl']);
+  await expect(actionButton(page)).toHaveText('Add to Push');
 });

@@ -9,6 +9,12 @@ import { DIR } from './paths.js';
 import { likeliestFirst } from './plan.js';
 import { runTest } from './run-test.js';
 
+/**
+ * A browser test can fail by chance, once in a thousand times or so. Over all the tests that would hide many a bug that
+ * nobody notices. So a test only counts as noticing it when it fails twice; the first few go without, that is quicker.
+ */
+const SURE = 5;
+
 const plan = JSON.parse(readFileSync(`${DIR}plan.json`, 'utf8'));
 const DONE = `${DIR}bugs/`;
 mkdirSync(DONE, { recursive: true });
@@ -25,8 +31,11 @@ function resultsSoFar() {
 for (const { id: bug, block, line, limit, tests } of plan) {
   test(`${block}, line ${line}: mutant ${bug}`, async ({ browser, baseURL }, testInfo) => {
     let noticed = null;
+    let tried = 0;
     for (const [id, project] of likeliestFirst(tests, block, resultsSoFar())) {
-      const result = await runTest(TESTS.get(id), project, { browser, baseURL, testInfo, bug, limit });
+      const run = () => runTest(TESTS.get(id), project, { browser, baseURL, testInfo, bug, limit });
+      let result = await run();
+      if (++tried > SURE && !result.ok && !result.skipped) result = await run();
       if (result.skipped || result.ok) continue;
       noticed = { by: id, project, error: result.error };
       break;

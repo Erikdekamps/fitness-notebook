@@ -179,6 +179,33 @@ test('pen for what is written, pencil for what is not yet', async ({ page }) => 
   await actionButton(page).click();
   await expect(sheet(page)).not.toHaveClass(/is-open/);
   expect(await colour(row(page, 'Leg press').locator('.name'))).toBe(pen);
+  await page.getByRole('button', { name: 'Start a new date' }).click();
+  const date = page.locator('#rowDate .row-content');
+  expect(await colour(date)).toBe(pencil);
+  expect(await date.evaluate((el) => getComputedStyle(el).fontWeight)).toBe(await page.locator('#lines .row--date .row-content').first().evaluate((el) => getComputedStyle(el).fontWeight)); // as bold as a date in pen
+});
+
+test('the machine you pick for a plan stands in pencil where it will stand in pen', async ({ page }) => {
+  await startWith(page, NOTEBOOK);
+  await openApp(page);
+  await openMachines(page);
+  await page.locator('#planList .row').first().click();
+  await page.getByRole('button', { name: 'tap here to add a machine' }).click();
+  await stillness(page);
+  const place = (locator) => locator.evaluate((el) => {
+    const words = document.createRange();
+    words.selectNodeContents(el);
+    const { left, top } = words.getBoundingClientRect();
+    return { left: Math.round(left), top: Math.round(top + window.scrollY), colour: getComputedStyle(el).color };
+  });
+  const name = await page.locator('#planAddRow').innerText();
+  const pencil = await place(page.locator('#planAddRow .row-content'));
+  await actionButton(page).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#planMachines .name').last()).toHaveText(name);
+  const pen = await place(page.locator('#planMachines .name').last());
+  expect({ left: pencil.left, top: pencil.top }).toEqual({ left: pen.left, top: pen.top });
+  expect(pencil.colour).not.toBe(pen.colour);
 });
 
 test('who asks for less motion gets none: nothing slides or shakes', RULES, async ({ page }) => {

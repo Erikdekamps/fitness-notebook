@@ -48,6 +48,15 @@ test('Undo takes back the last thing only, once, and the message goes', async ({
   expect(await lastDay(page)).not.toContain('Leg press');
 });
 
+test('a double tap on Undo takes back one thing, once', async ({ page }) => {
+  await openApp(page);
+  await remove(page, 'Leg press');
+  await remove(page, 'Seated row');
+  await undo(page).dblclick(); // the message is still sliding away at the second tap
+  expect(await lastDay(page)).toEqual(['Biking Basics New Zealand #15', 'Shoulder press', 'Seated row']);
+  await expect(message(page)).toBeHidden();
+});
+
 test('a second message gets its own 5 seconds', RULES, async ({ page }) => {
   await openApp(page);
   await remove(page, 'Leg press');

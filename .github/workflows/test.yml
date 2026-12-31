@@ -191,7 +191,6 @@ jobs:
         env:
           SHARD: ${{ matrix.part }}/8
           WORKERS: 4 # a GitHub runner has 4 CPUs
-          TRIES: 100
 
       - name: Keep the list of bugs nobody noticed
         if: ${{ !cancelled() && steps.changed.outputs.yes }}

@@ -174,6 +174,7 @@ test('a removed line slides off to the left, still red, and then the lines close
   await line.focus();
   await page.keyboard.press('Delete');
   expect(await look()).toEqual({ armed: false, left: `translateX(-${width}px)`, height: '' });
+  expect(await glides(page, 'Leg press')).toBe(true);
   const place = await box(line);
   await page.mouse.move(place.x + 5, place.y + 20); // on the line itself, beside its Delete button
   await page.mouse.down();
@@ -352,7 +353,10 @@ test.describe('two fingers at once', () => {
     const [, top] = await middle('one');
     await send('touchStart', [1, x, top]);
     await send('touchStart', [1, x, top], [2, x, low]);
-    await send('touchEnd', [1, x, top]);
+    await send('touchMove', [1, x - 15, top], [2, x, low]);
+    await page.waitForTimeout(100);
+    expect([await slid(page, 'one'), await slid(page, 'three')]).toEqual([0, 0]); // the last finger down is the one that counts
+    await send('touchEnd', [1, x - 15, top]);
     for (let i = 1; i <= 6; i++) await send('touchMove', [2, x - i * 15, low]);
     await expect.poll(() => slid(page, 'three')).toBe(-90);
     await send('touchEnd', [2, x - 90, low]);
